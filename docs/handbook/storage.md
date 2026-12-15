@@ -353,7 +353,7 @@ Context hooks never block. Who may run which `ccpr` command is in
 
 | Hook | Protects or provides |
 | --- | --- |
-| Team guard | Which subagents may start: the run's current team, its gate and review judges (including the definition-of-done judges once that is due) and a small core pack (`project-guide`, `wingman`, `Explore`, `claude-code-guide`). With no run bound, only the core pack. |
+| Team guard | Which subagents may start: the run's current team, its gate and review judges (the review criteria of the phase's gate, those of a configured `regulatory` pack included, and the definition-of-done judges once that is due) and a small core pack (`project-guide`, `wingman`, `Explore`, `claude-code-guide`). With no run bound, only the core pack. With a run bound, an invalid `ccpr.config.yml` or an unknown or invalid `regulatory` pack blocks every subagent, core pack included, and names the cause; repairing the file is not blocked. |
 | Session start, prompt submit | Inject the orchestrator brief, open runs and a one-line status |
 | Subagent start | Gives each subagent the baseline rules, the out-of-scope findings duty and the constitution rules and points it to its step document |
 

@@ -90,7 +90,9 @@ outside the item's scope rides along.
 
 With a regulatory pack named under `regulatory:` in `ccpr.config.yml`, the
 pack's criteria tagged `implementation` also apply to the `change-build` gate,
-as in the sprint.
+as in the sprint. Their judges (`security-master`, `ux-designer`) may start
+while the phase runs although they are not on its team; if `ccpr.config.yml` or
+a named pack is invalid, the team guard blocks every subagent of the run until it is repaired.
 
 ## Review, retro, landing
 

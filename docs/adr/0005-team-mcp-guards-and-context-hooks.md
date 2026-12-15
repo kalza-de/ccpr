@@ -37,6 +37,8 @@ be continued outside this check. *Superseded by [ADR 0010](0010-wall-check-reque
 
 > **Note 2026-12-03 (IC-437):** The sentence that other built-ins "need an explicit recipe listing" was wrong from the start of the resolver check (IC-91): no recipe could list them. The text above now matches the code. The guard still decides by name only, so an own agent in the phase team starts like a shipped one, and one outside the team is blocked. Own agents may be team members and step agents, never judges (see [ADR 0007](0007-recipe-and-phase-model.md)).
 
+> **Note 2026-12-15 (IC-447):** The judges of a phase are the review criteria of its gate as `gate.phase_criteria()` lists them: the manifest's `exit` criteria and the criteria of the `regulatory` packs of `ccpr.config.yml` whose tags match the phase. Before, the guard knew only the manifest's, so the judges of a pack criterion were blocked. A bound run whose config or pack is invalid now blocks every subagent with the cause named; own agents stay forbidden as pack judges (the pack loader refuses them, ADR 0007).
+
 **MCP tool guard** *(superseded: removed, see the note at the top)* (`hooks/mcp_guard.py`, removed since; logic `scripts/ccpr/hooks/mcp.py`, removed since).
 `PreToolUse` on `mcp__.*`. A phase manifest's optional `mcp_tools` is a
 list of globs over `mcp__<server>__<tool>`, matched case-sensitively; a

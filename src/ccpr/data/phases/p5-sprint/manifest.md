@@ -259,7 +259,7 @@ own: after three failed attempts it opens a decision (`retry`,
   `holistic-review` phase's own: `code-reviewer` is on the team, so only a
   new instance may judge, reading the committed report.
 - `qa-tester`, on the team (the `build` step needs it to judge each item, and the
-  team guard only lets a team member or an exit judge start), judges at the gate,
+  team guard only lets a team member or a judge of the gate start), judges at the gate,
   as a new instance (`fresh: true`, like every judge on the team), whether the
   done items meet their acceptance criteria. It has no shell: the item listing, the test names
   and results are pasted into the document. During `build` it also judges

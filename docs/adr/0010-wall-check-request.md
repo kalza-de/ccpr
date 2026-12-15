@@ -47,7 +47,7 @@ protect files.
 **Walls (hooks)**
 
 - **Team guard**: only the core pack, the phase team and the judges may
-  start ([ADR 0005](0005-team-mcp-guards-and-context-hooks.md)).
+  start ([ADR 0005](0005-team-mcp-guards-and-context-hooks.md)). *Note 2026-12-15 (IC-447): the judges include those of a configured regulatory pack's criteria, and an invalid config or pack blocks every subagent of a bound run.*
 - The guard runs inside the fail-closed harness of ADR 0001 (every failure
   blocks, including a missing `ccpr` executable,
   [ADR 0009](0009-installation-as-a-python-package.md)).

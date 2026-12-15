@@ -49,7 +49,8 @@ authors:
   and as a step agent, but never as a judge, see
   [Own agents](storage.md#own-agents).
   This is stricter than the run-time team guard, which also admits core
-  agents, the `gate_by` agent and review judges.
+  agents, the `gate_by` agent and the judges of the gate's review criteria
+  (a regulatory pack's included).
 - A step may declare `unattended: true` (only an `orchestrator` step may;
   recipes cannot): it needs no human while it runs, as one headless session
   per unit of work. Today only `p5-sprint/build` does.

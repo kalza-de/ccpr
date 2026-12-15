@@ -26,7 +26,7 @@ After `landing`, the definition of done is checked once (see
 session) talks to you. It runs every command that moves the run (`step done`,
 `outcome`, `gate`) and records judgements; subagents may only read run state
 (`ccpr status`) and report back. The team guard starts only the phase team,
-the phase's judges and the core pack; in `retro` that is the core pack alone,
+the phase's judges (a configured regulatory pack's included) and the core pack; in `retro` that is the core pack alone,
 and once the definition of done is due, also its judges `debugger` and
 `code-reviewer`.
 
