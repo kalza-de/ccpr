@@ -22,6 +22,9 @@ from bisect import bisect_right
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+from . import bindings, runs, runsessions, runtimeline, transcripts
+from .transcripts import MeasureError
+
 
 MAIN_SESSION = "main session"
 RECORDED = "recorded"
@@ -210,3 +213,51 @@ def _agent_rows(result, sources, messages, waiting, start_ms, end_ms):
             if message.source == index:
                 row.add_message(message)
     return sorted(rows.values(), key=lambda row: (row.kind != "main", row.name))
+
+
+@dataclass
+class _Session:
+    id: str
+    origin: str
+    files: list  # the main transcript files found for it
+
+
+def measure_run(project_root, run_id):
+    """The `Measurement` of a run that has ended. Reads the run file, the git history, the session notes and the
+    transcripts, and writes nothing. `MeasureError` for an open run, a run without a start or an end in the
+    history, no transcript at all, or a transcript entry that cannot be counted; a recorded session whose
+    transcript is missing only makes the result incomplete (a warning).
+    """
+    run_state = runs.load_run(project_root, run_id)
+    if run_state.status == "open":
+        raise MeasureError(f"run {run_id} is still open -- measure it once it is closed or abandoned")
+    run_timeline = runtimeline.run_timeline(project_root, run_id)
+    sessions = _sessions(project_root, run_id)
+    sources = _sources(sessions)
+    if not sources:
+        raise MeasureError(f"no transcript found for run {run_id} (sessions known: {len(sessions)})")
+    measurement = compute(run_timeline, transcripts.read_sources(sources), sources)
+    measurement.sessions = [{"id": s.id, "source": s.origin, "found": bool(s.files)} for s in sessions]
+    measurement.warnings = [f"no transcript found for session {s.id} ({s.origin})" for s in sessions if not s.files]
+    return measurement
+
+
+def _sessions(project_root, run_id):
+    """The sessions of the run, recorded ones first named so; each session once, sorted by id."""
+    found = {}
+    for session_id in bindings.recorded_sessions(project_root, run_id):
+        found[session_id] = _Session(session_id, RECORDED, transcripts.session_files(session_id))
+    for path in runsessions.sessions_naming_run(project_root, run_id):
+        session = found.setdefault(path.stem, _Session(path.stem, FOUND_IN_TRANSCRIPT, []))
+        if path not in session.files:
+            session.files.append(path)
+    return sorted(found.values(), key=lambda session: session.id)
+
+
+def _sources(sessions):
+    sources = []
+    for session in sessions:
+        for path in session.files:
+            sources.append(transcripts.Source(path, "main", None))
+            sources.extend(transcripts.subagent_sources(path))
+    return sources

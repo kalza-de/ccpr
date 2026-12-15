@@ -11,7 +11,7 @@ from ccpr import cli
 GROUP_SUBCOMMANDS = {
     "config": ["detect", "write", "credentials", "show", "propose-mappings"],
     "inbox": ["ingest", "mark-seen", "note", "resolve"],
-    "runs": ["start", "select", "bind", "abandon"],
+    "runs": ["start", "select", "bind", "abandon", "measure"],
     "sprint": ["start", "list"],
     "item": ["add", "show", "list", "set"],
     "milestone": ["add", "list", "release"],

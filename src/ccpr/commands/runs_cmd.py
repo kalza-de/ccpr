@@ -14,10 +14,10 @@ import sys
 
 from ..engine import runs as runs_mod
 from ..engine import session as session_mod
-from ..engine import landing, workitems, worktrees
+from ..engine import landing, measure, workitems, worktrees
 from ..sessionid import UnsafeSessionId
 from ..text_safety import sanitize_for_terminal
-from . import context, render
+from . import context, measure_view, render
 
 
 def build_parser():
@@ -235,6 +235,21 @@ def _bind_session(ctx, run_id, prog):
     return ctx.session_id
 
 
+def _configure_measure(parser):
+    context.add_global_flags(parser)
+    parser.add_argument("run_id", metavar="<run-id>")
+
+
+def _run_measure(args):
+    ctx = context.build_context(project=args.project)
+    measurement = measure.measure_run(ctx.project_root, args.run_id)
+    if args.json:
+        print(json.dumps(measurement.to_dict(), indent=2))
+    else:
+        print("\n".join(measure_view.render_text(measurement)))
+    return context.EXIT_OK
+
+
 def _run_land(args):
     ctx = context.build_context(project=args.project)
     run_id = context.resolve_run_id_for_change(ctx, args.run)
@@ -308,6 +323,13 @@ SUBCOMMANDS = (
         "remote-tracking), run commands.setup, bind this session and assign its work item to you",
         _configure_take_over,
         _run_take_over,
+    ),
+    context.Subcommand(
+        "measure",
+        "report the tokens, tool calls and time of a closed run per phase, per agent and in total, from the Claude "
+        "Code transcripts on this machine (read only; the output ends with what it does not measure)",
+        _configure_measure,
+        _run_measure,
     ),
     context.Subcommand(
         "bind", "bind the work item of a run started with `work_item.mode: later`", _configure_bind, _run_bind
