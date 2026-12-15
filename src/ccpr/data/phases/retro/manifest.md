@@ -64,6 +64,10 @@ one target:
   proposed, in the report, for the human to decide. Never ccpr's own
   installed files: they are not project-owned state.
 
+Each instinct has a level, defined in the `reflect` step: request, check or
+wall. Only a request instinct is applied; a check or wall instinct is
+proposed in the report, with the reason prose is not enough.
+
 Each applied instinct is its own commit with an `Instinct:` trailer. The
 report `.ccpr-docs/retros/{run}-{phase}-{iteration}.md` lists them under `## Instincts` and the
 proposals under `## Proposals`; `ccpr step done reflect` commits it last.

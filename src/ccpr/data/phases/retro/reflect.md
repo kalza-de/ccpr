@@ -25,12 +25,23 @@ directly, without asking the human about each instinct.
    agent got wrong more than once. What the human had to correct is
    the strongest evidence there is.
 2. Pick 0-3 instincts that generalize beyond this run and are not already
-   written down. Each names exactly one target:
-   - knowledge one specific agent needs: that agent's
+   written down. Give each a level by what the mistake it prevents costs:
+   - request: the mistake is cheap. Prose that an agent heeds: a rule or
+     agent memory.
+   - check: the mistake is visible and repairable. A deterministic check at
+     the gate: a `command` criterion, a lint rule, a test.
+   - wall: the mistake is expensive, irreversible or invisible. A hook or a
+     Claude Code permission rule that blocks at once.
+
+   An instinct of level check or wall is not applied, also not as prose: it
+   goes only into `## Proposals`, with its level and why prose is not
+   enough. It counts towards the 0-3. Each instinct names exactly one
+   target:
+   - request, knowledge one specific agent needs: that agent's
      `.claude/agent-memory/<agent>/MEMORY.md`. It is the only file of that
      directory Claude Code loads for a subagent (first 200 lines / 25 KB);
      any other file in the directory is not auto-loaded, so never use one;
-   - knowledge for the orchestrator itself: `.claude/rules/<topic>.md`,
+   - request, knowledge for the orchestrator itself: `.claude/rules/<topic>.md`,
      one topic per file (never `constitution.md`, see the constraints);
    - a change to the process, that is a local recipe or phase under
      `.ccpr-custom/`: not applied. It goes into `## Proposals` of the report
@@ -40,8 +51,18 @@ directly, without asking the human about each instinct.
      not applied either. It goes into `## Proposals` with the target
      `.claude/rules/constitution.md` and the rule as you would word it
      (`- C<n>: <one sentence>`, in `## Must` or `## Should`), because only the
-     human decides what the constitution says.
-3. Apply each instinct, one at a time, as its own commit:
+     human decides what the constitution says;
+   - a check or wall instinct: not applied. Its target is the project's own
+     lint or test configuration, a `command` criterion under
+     `.ccpr-custom/`, or a hook or permission rule in
+     `.claude/settings.json`.
+
+   A process or constitution proposal carries a level too, by what it does:
+   a new gate criterion is a check; a constitution rule, being text, is a
+   request. Its kind shows in the target. Proposals are for the human to
+   decide; create no inbox entry and no work item for them.
+3. Apply each request instinct that step 2 leaves to apply, one at a time,
+   as its own commit:
    - Read the target file first. One or two lines, dated
      (`YYYY-MM-DD`), saying what to do and why.
    - `MEMORY.md`: put the line under a `## Instincts` heading. No file yet:
@@ -84,10 +105,12 @@ directly, without asking the human about each instinct.
    [0-3 bullets, or "Nothing notable."]
 
    ## Instincts
-   [One entry per applied instinct, or "Nothing learned -- nothing here
-   generalizes beyond this run."]
+   [One entry per applied instinct; "Nothing learned -- nothing here
+   generalizes beyond this run." if the run learned nothing; "None applied,
+   see Proposals." if every instinct went into Proposals.]
 
    ### Instinct N: <short title>
+   - **Level**: request
    - **Status**: written | not written (over 200 lines, needs pruning)
    - **Target**: `.claude/agent-memory/<agent>/MEMORY.md` | `.claude/rules/<topic>.md`
    - **Text**: [the line as written, or as intended if not written]
@@ -95,16 +118,18 @@ directly, without asking the human about each instinct.
    - **Commit**: [short hash, or "none" if not written]
 
    ## Proposals
-   [Process changes for the human to decide, or "none".]
+   [Process changes, constitution rules and check or wall instincts for
+   the human to decide, or "none".]
 
    ### Proposal N: <short title>
-   - **Target**: `.ccpr-custom/<path>` | `.claude/rules/constitution.md`
+   - **Level**: request | check | wall
+   - **Target**: `.ccpr-custom/<path>` | `.claude/rules/constitution.md` | the project's lint or test configuration | `.claude/settings.json`
    - **Change**: [the concrete addition or edit, written out]
-   - **Why**: [the evidence]
+   - **Why**: [the evidence; for check and wall also why prose is not enough]
    ```
 5. Do not commit the report: `ccpr step done reflect` commits it, after the
    instinct commits.
 6. Show the human a short list: each instinct with its target and commit,
    any instinct that was not written (a `MEMORY.md` over its limit needs
-   pruning), and each proposal awaiting their decision. Nothing here
+   pruning), and each proposal with its level, awaiting their decision. Nothing here
    waits for an answer.
