@@ -123,7 +123,7 @@ def test_guard_without_any_config_blocks_without_blaming_a_config_file(tmp_path,
 
 
 @pytest.mark.parametrize(("config_text", "expected_error"), INVALID_CONFIGS[1:])
-def test_team_guard_over_a_packaged_recipe_keeps_the_phase_team_when_config_turns_invalid(
+def test_team_guard_over_a_packaged_recipe_blocks_every_agent_when_config_turns_invalid(
     tmp_path, config_text, expected_error
 ):
     project = init_repo(tmp_path / "project")
@@ -141,9 +141,10 @@ def test_team_guard_over_a_packaged_recipe_keeps_the_phase_team_when_config_turn
     (project / CONFIG_FILENAME).write_text(config_text, encoding="utf-8")
     payload = lambda agent: _payload(project, "Agent", {"subagent_type": agent})  # noqa: E731
 
-    outside_team = team.decide(payload("ux-designer"), data_root=data_root(), env={})
     in_team = team.decide(payload("debugger"), data_root=data_root(), env={})
+    core_pack = team.decide(payload("project-guide"), data_root=data_root(), env={})
 
-    assert not outside_team.allowed
-    assert "ux-designer" in outside_team.reason
-    assert in_team.allowed
+    for decision in (in_team, core_pack):
+        assert not decision.allowed
+        assert CONFIG_FILENAME in decision.reason
+        assert expected_error in decision.reason

@@ -441,8 +441,8 @@ def _evaluate_criterion(
         )
     if isinstance(criterion, ReviewCriterion):
         if team is not None and not criterion.fresh and criterion.by in team:
-            # Regulatory pack criteria load only here, so the resolver's
-            # "judge not on the team it grades" check can't see them.
+            # The resolver's "judge not on the team it grades" check cannot see
+            # regulatory pack criteria, so it is made here.
             detail = f"review judge {criterion.by!r} must not be a member of the effective team unless fresh: true"
             return CriterionResult(criterion_id, "review", "error", detail=detail)
         return CriterionResult(criterion_id, "review", "pending", detail=criterion.check, judge=criterion.by)
@@ -1150,16 +1150,23 @@ def _regulatory_criteria(resolution, config, phase_tags):
 _READ_ONLY_ID = "read-only"
 
 
-def _scoped_criteria(resolution, resolved, scope, entry, config):
-    """`[(criterion_id, criterion, team), ...]` of the gate in evaluation order,
-    the one place the ids are built; `team` is set only for regulatory pack
-    criteria, whose judge the resolver could not check up front.
+def phase_criteria(resolution, entry, config):
+    """`[(criterion_id, criterion, team), ...]` of the gate of the phase `entry`: its manifest `exit`
+    criteria, then the criteria of the regulatory packs in `config` whose tags match the phase. The one
+    place these ids are built, shared by the gate and the team guard (who may judge the phase); `team` is
+    set only for regulatory pack criteria, whose judge the resolver could not check up front. Raises
+    `UnknownRegulatoryPackError` for a pack that is unknown or invalid.
     """
+    criteria = [(f"exit[{i}]", criterion, None) for i, criterion in enumerate(entry.manifest.exit)]
+    regulatory = _regulatory_criteria(resolution, config, entry.manifest.tags)
+    criteria.extend((criterion_id, criterion, entry.team) for criterion_id, criterion in regulatory)
+    return criteria
+
+
+def _scoped_criteria(resolution, resolved, scope, entry, config):
+    """`[(criterion_id, criterion, team), ...]` of the gate in evaluation order, see `phase_criteria()`."""
     if scope == "phase":
-        scoped = [(f"exit[{i}]", criterion, None) for i, criterion in enumerate(entry.manifest.exit)]
-        regulatory = _regulatory_criteria(resolution, config, entry.manifest.tags)
-        scoped.extend((criterion_id, criterion, entry.team) for criterion_id, criterion in regulatory)
-        return scoped
+        return phase_criteria(resolution, entry, config)
     return [(f"dod[{i}]", criterion, None) for i, criterion in enumerate(resolved.recipe.dod or [])]
 
 

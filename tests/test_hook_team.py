@@ -17,6 +17,7 @@ from _engine_test_helpers import init_repo  # noqa: E402
 from helpers import add_own_agents, new_project, start_run  # noqa: E402
 
 from ccpr.engine import flow, gitops, session
+from ccpr.engine.gate import phase_criteria
 from ccpr.hooks.team import CORE_PACK, allowed_agents, decide
 from ccpr.schema.agent import CLAUDE_CODE_BUILTIN_AGENTS
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Source
@@ -66,6 +67,11 @@ def _resolved_recipe(phase_id, *, team, gate_by=None, exit_criteria=None, dod=No
     )
 
 
+def _allowed(resolved, phase_id, *, dod_due):
+    entry = resolved.entry(phase_id)
+    return allowed_agents(resolved, entry, dod_due=dod_due, criteria=phase_criteria(None, entry, None))
+
+
 def _run_state(phase_id, *, gate_passed=False):
     return RunState(
         run="fixture-recipe-0001",
@@ -85,7 +91,7 @@ def test_core_pack_is_always_allowed_even_with_an_empty_team():
     resolved = _resolved_recipe("impl", team=[])
     run_state = _run_state("impl")
 
-    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=False)
+    allowed = _allowed(resolved, run_state.phase, dod_due=False)
 
     assert CORE_PACK <= allowed
 
@@ -110,7 +116,7 @@ def test_effective_team_members_are_allowed():
     resolved = _resolved_recipe("impl", team=["debugger", "senior-developer"])
     run_state = _run_state("impl")
 
-    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=False)
+    allowed = _allowed(resolved, run_state.phase, dod_due=False)
 
     assert "debugger" in allowed
     assert "senior-developer" in allowed
@@ -120,7 +126,7 @@ def test_agent_outside_team_core_pack_and_judges_is_not_allowed():
     resolved = _resolved_recipe("impl", team=["debugger"])
     run_state = _run_state("impl")
 
-    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=False)
+    allowed = _allowed(resolved, run_state.phase, dod_due=False)
 
     assert "pentester" not in allowed
 
@@ -129,7 +135,7 @@ def test_phase_gate_by_judge_is_allowed_even_when_not_on_the_team():
     resolved = _resolved_recipe("impl", team=["debugger"], gate_by="code-reviewer")
     run_state = _run_state("impl")
 
-    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=False)
+    allowed = _allowed(resolved, run_state.phase, dod_due=False)
 
     assert "code-reviewer" in allowed
 
@@ -142,7 +148,7 @@ def test_phase_review_exit_criterion_judge_is_allowed_even_when_not_on_the_team(
     )
     run_state = _run_state("impl")
 
-    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=False)
+    allowed = _allowed(resolved, run_state.phase, dod_due=False)
 
     assert "qa-tester" in allowed
 
@@ -155,7 +161,7 @@ def test_dod_judges_are_excluded_when_dod_is_not_due():
     )
     run_state = _run_state("impl", gate_passed=False)
 
-    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=False)
+    allowed = _allowed(resolved, run_state.phase, dod_due=False)
 
     assert "security-master" not in allowed
 
@@ -168,7 +174,7 @@ def test_dod_judges_are_included_when_dod_is_due():
     )
     run_state = _run_state("impl", gate_passed=True)
 
-    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=True)
+    allowed = _allowed(resolved, run_state.phase, dod_due=True)
 
     assert "security-master" in allowed
 

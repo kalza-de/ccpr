@@ -105,8 +105,9 @@ def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_RO
     commit_all(project_root, "initial project state")
 
     shutil.copytree(REPO_ROOT / "src", ccpr_root / "src", dirs_exist_ok=True, ignore=_ignore_packaged_data)
-    for name in ("agents", "recipes", "phases"):
-        shutil.copytree(source_root / name, ccpr_data_dir(project_root) / name, dirs_exist_ok=True)
+    for name in ("agents", "recipes", "phases", "regulatory"):
+        if (source_root / name).is_dir():
+            shutil.copytree(source_root / name, ccpr_data_dir(project_root) / name, dirs_exist_ok=True)
 
     return project_root
 

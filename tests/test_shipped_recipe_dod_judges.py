@@ -8,6 +8,7 @@ import json
 from _bugfix_recipe_test_helpers import make_real_project, reach_dod_due, reach_fix_phase
 from _cli_engine_test_helpers import run_ccpr
 
+from ccpr.engine.gate import phase_criteria
 from ccpr.hooks.team import allowed_agents
 from ccpr.paths import data_root
 from ccpr.resolver import resolve
@@ -19,12 +20,16 @@ def _shipped_recipes():
     return resolution.recipes
 
 
+def _allowed(resolved, entry, *, dod_due):
+    return allowed_agents(resolved, entry, dod_due=dod_due, criteria=phase_criteria(None, entry, None))
+
+
 def test_bugfix_dod_judge_for_the_regression_test_is_allowed_only_while_the_dod_is_due():
     resolved = _shipped_recipes()["bugfix"]
     retro = resolved.entry("retro")
 
-    assert "debugger" in allowed_agents(resolved, retro, dod_due=True)
-    assert "debugger" not in allowed_agents(resolved, retro, dod_due=False)
+    assert "debugger" in _allowed(resolved, retro, dod_due=True)
+    assert "debugger" not in _allowed(resolved, retro, dod_due=False)
 
 
 def test_bugfix_dod_gate_names_debugger_as_judge_of_the_regression_test_criterion(tmp_path):

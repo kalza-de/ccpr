@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from ..engine import gitops, runs, session
 from ..legacy_layout import legacy_local_dir_message
-from ..resolver import ResolvedPhaseEntry, ResolvedRecipe, resolve_project
+from ..resolver import ConfigLoad, ResolvedPhaseEntry, ResolvedRecipe, Resolution, resolve_project
 from ..schema.run import RunState
 from ..sessionid import UnsafeSessionId, sanitize_session_id
 from .payload import get_session_id, project_root_from_payload
@@ -28,6 +28,8 @@ class BoundPhase:
     run_state: RunState
     resolved: ResolvedRecipe
     entry: ResolvedPhaseEntry
+    config_load: ConfigLoad
+    resolution: Resolution
 
 
 def load_bound_phase(payload, *, data_root, env):
@@ -67,4 +69,4 @@ def load_bound_phase(payload, *, data_root, env):
     entry = resolved.entry(run_state.phase)
     if entry is None:
         raise BoundPhaseBlock(f"phase {run_state.phase!r} is not part of recipe {run_state.recipe!r}")
-    return BoundPhase(run_state, resolved, entry)
+    return BoundPhase(run_state, resolved, entry, config_load, resolution)
