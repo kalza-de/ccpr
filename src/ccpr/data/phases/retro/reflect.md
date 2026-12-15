@@ -33,6 +33,10 @@ directly, without asking the human about each instinct.
    - wall: the mistake is expensive, irreversible or invisible. A hook or a
      Claude Code permission rule that blocks at once.
 
+   Check or wall applies only when a deterministic check, hook or permission
+   rule could really catch the mistake and prose is not enough; otherwise the
+   level is request.
+
    An instinct of level check or wall is not applied, also not as prose: it
    goes only into `## Proposals`, with its level and why prose is not
    enough. It counts towards the 0-3. Each instinct names exactly one
