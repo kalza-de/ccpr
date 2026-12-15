@@ -299,6 +299,9 @@ is files in the project's git repository and, for work items, the tracker.
   `bugfix` recipe. The engine does not enforce it.
 - **Start-up context is not measured.** SessionStart lists are capped, but
   nothing measures the total context loaded at the start of a session.
+- **Cost is measured after the fact, from local transcripts.** `ccpr runs measure` reports tokens, tool calls
+  and time of a closed run from the Claude Code transcripts on one machine; what it leaves out is listed in its
+  output and in the [handbook](handbook/commands.md#ccpr-runs-measure).
 - **Instinct trailers and squash merges.** No CI check verifies that
   `Instinct:` trailers survive a squash merge
   ([ADR 0008](adr/0008-project-knowledge-and-instincts.md)).

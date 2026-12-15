@@ -34,7 +34,7 @@ The session-start hook exports `CCPR_SESSION_ID`; in a plain terminal it is
 not set. `--run` only matters for commands that act on an existing run:
 `status`, `next`, `step done`, `outcome`, `gate`, `gate-manual`, `decide`, `runs bind`
 and `sprint start|worktree|next-item|run`. Everywhere else it is accepted
-and ignored (`runs`, `runs start`, `runs select`, `runs take-over`, `runs abandon`, `inbox`,
+and ignored (`runs`, `runs start`, `runs select`, `runs take-over`, `runs measure`, `runs abandon`, `inbox`,
 `item`, `milestone`, `roadmap`, `sprint list`).
 
 ### Subcommands
@@ -120,7 +120,7 @@ read-only below is guarded: it refuses, and changes nothing, when
   worktree too: its sprint branch in the main checkout is refused like any other.
 
 Not guarded (never refused by the git check): `check`, `start`, `status`, `next`, `roadmap`, `runs`
-(list), `runs select`, `inbox` (list), `inbox mark-seen`, `item show|list`,
+(list), `runs select`, `runs measure`, `inbox` (list), `inbox mark-seen`, `item show|list`,
 `milestone list`, `sprint list|next-item`, `config detect|show|propose-mappings`
 and `--help`.
 
@@ -142,7 +142,7 @@ request in the agent and step texts, not enforced:
 | `config write`, `config propose-mappings` | main session | request; a config change fails the gate criterion `unchanged` |
 | `config credentials` | main session | request |
 | `config pin-version`, `config permission-mode` | the human only | permission prompt (`ask` rule), see the first row |
-| `status`, `next`, `roadmap`, `runs` (list), `inbox` (list), `item show\|list`, `milestone list`, `sprint list\|next-item`, `config detect\|show`, `check`, `init`, `start` | everyone | open |
+| `status`, `next`, `roadmap`, `runs` (list), `runs measure`, `inbox` (list), `item show\|list`, `milestone list`, `sprint list\|next-item`, `config detect\|show`, `check`, `init`, `start` | everyone | open |
 
 - A permission prompt cannot be shown in the modes `bypassPermissions` and
   `dontAsk`; the five human-only actions are denied there. `init` writes one
@@ -871,6 +871,59 @@ git is busy in the main checkout.
   `nothing to merge: <integration branch> has no change that <run branch> lacks`. `--json` prints `run`, `worktree`,
   `branch`, `integration_branch`, `merged`, `merge_commit` (`null` when nothing was merged), `conflicts` and `protected`
   (always empty in a result, because a protected path is refused). A refusal prints nothing on stdout.
+
+### `ccpr runs measure`
+
+```
+ccpr runs measure [--project <dir>] [--json] <run-id>
+```
+
+Reports what a closed or abandoned run used, per phase, per agent and in total: input, output, cache-read and
+cache-creation tokens, tool calls, wall time and active time. `<run-id>` is required (`--run` is ignored); an open
+run is refused (exit `1`), because its end is not known. Read-only: it reads the run file, the git history and the Claude
+Code transcripts, writes nothing and commits nothing. It prints numbers, session ids, phase and agent names and file
+paths, never transcript text. `--json` has the same numbers: `run`, `complete`, `window`, `sessions`, `phases`,
+`agents`, `total`, `warnings` and `not_measured`; times are in seconds.
+
+**Which transcripts.** The sessions of a run are the ones `bind()` noted when they were bound to it (`runs start`,
+`runs select`, `runs take-over`, the automatic selection, and every item and closing session of `sprint run`): a
+local file per run and session under `<git common dir>/ccpr/run-sessions/`, kept after the run closes
+([storage](storage.md#c-local-only)). A run started before ccpr wrote these notes has none; its sessions are found
+through the `ccpr` calls that name it in the project's transcripts (`step`, `outcome`, `gate`, `gate-manual`, `decide`,
+`sprint`, `runs select|take-over|abandon|land|bind` with the run id, or a `runs start` whose result names it). The
+transcripts are read from `projects/` in `$CLAUDE_CONFIG_DIR` when that is set and not empty, else in Claude Code's
+default directory in your home directory (the rule `sprint run` uses for Claude Code's `.claude.json`); that Claude
+Code puts its transcripts there is assumed from the variable's name and was not verified. A session's subagents are read
+too. No transcript at all is an error (exit `1`), never zeros; a recorded session whose transcript is missing is
+named in a warning (`complete: false`) and the numbers cover the rest.
+
+**What is counted.** Tokens and tool calls once per assistant message (`message.id`) and per `tool_use` id, over all
+files, since one message is often written as several transcript lines that repeat its usage. A message belongs to
+the phase that contains its own time; the phases come from the `gate-pass` commits of the run (a phase entered twice
+is one row). Entries before the run's `start` commit or after its `close` or `abandon` commit are cut. The transcript
+format is Claude Code's own and undocumented: an assistant entry that lacks a field the command counts, or a line that
+is not a JSON object, fails the command (exit `1`) with the file, the line and the Claude Code version, and no
+content. Only a last line that has no line ending and does not parse is passed over, because it is still being
+written. Other entry types are ignored.
+
+**Wall time and active time.** Wall time is the run's window, and per phase the phase's part of it. Active time
+puts the user and assistant entries of all main sessions and subagents on one timeline and counts the gap between two
+neighbours unless the later one is human input: a user entry with `origin.kind` `human`, a `!` or `/` command typed
+in the session, or the answer to an `AskUserQuestion`. A task notification, an agent message, another tool result,
+a headless session's prompt and everything in a subagent file end an active gap. There is no threshold: a long
+background task counts. A gap that reaches across the window start or end or a phase boundary is cut there, so the
+phases add up to the total and active time never exceeds wall time. Time before the first and after the last entry of
+the run is not counted. An agent has no wall time: its active time is the span from its first to its last entry in
+the window, minus the time the run waited for a human, summed over its starts, so the time between two starts is not
+counted; the main session's span includes waiting for its subagents, and the agents' times overlap.
+
+**Not measured.** Every output ends with this list: start-up context and anything outside the window; tool run
+time and waiting for a human as such; a permission prompt, which looks like a running tool and counts as active; a
+machine asleep during a task (active); a background task that runs while the next event is human input (counted
+as waiting); another run in the same session at the same time (counted in both); transcripts on other machines (a
+run handed over between machines is measured in part on each); sessions that continued an older run without naming it,
+and the item sessions of an older sprint run; billing (the token counts are Claude Code's own). Human input is
+recognised by the `origin` Claude Code writes; a version without it shows the waiting as active time.
 
 ### `ccpr runs abandon`
 
