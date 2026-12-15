@@ -116,10 +116,9 @@ def _read_source(index, source, result, seen_tool_ids):
     except saferead.UnsafeFileReadError as exc:
         raise MeasureError(f"{source.path}: cannot read the transcript: {exc}") from exc
     lines = text.split("\n")
-    unfinished_tail = lines.pop()  # "" when the file ends with a line ending
+    unfinished_tail = lines.pop()  # "" when the file ends with a line ending, which does not parse and is skipped
     lines_to_read = [(number, line, True) for number, line in enumerate(lines, 1)]
-    if unfinished_tail:
-        lines_to_read.append((len(lines) + 1, unfinished_tail, False))
+    lines_to_read.append((len(lines) + 1, unfinished_tail, False))
     version = _UNKNOWN
     ask_ids = set()
     for number, line, has_line_ending in lines_to_read:
