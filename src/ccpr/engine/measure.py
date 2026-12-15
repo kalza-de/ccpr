@@ -4,8 +4,8 @@ time, per phase, per agent and in total, for `ccpr runs measure`.
 Wall time is the run's window (start commit to close or abandon commit), and per phase the phase's part of it.
 Active time is the wall time during which something was going on: the run's transcript entries (user and
 assistant entries of the main sessions and all subagents) are put on one timeline, and the gap between two
-neighbours counts unless the later one is human input (see `transcripts`): only waiting for a human is
-subtracted. The gaps are clipped to the window, so an entry just outside it still ends a gap that reaches into
+neighbours counts unless the later one is human input (see `transcripts`, which also leaves out Claude Code's
+own bookkeeping entries): only waiting for a human is subtracted. The gaps are clipped to the window, so an entry just outside it still ends a gap that reaches into
 it. Time before the first and after the last entry is not counted: nothing shows what happened there. A phase's
 active time is the part of the active gaps inside the phase's window, so the phases add up to the total and the
 total never exceeds the wall time.

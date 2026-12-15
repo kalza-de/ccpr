@@ -912,7 +912,9 @@ written. Other entry types are ignored.
 puts the user and assistant entries of all main sessions and subagents on one timeline and counts the gap between two
 neighbours unless the later one is human input: a user entry with `origin.kind` `human`, a `!` or `/` command typed
 in the session, or the answer to an `AskUserQuestion`. A task notification, an agent message, another tool result,
-a headless session's prompt and everything in a subagent file end an active gap. There is no threshold: a long
+a headless session's prompt and everything in a subagent file end an active gap. A user entry without an `origin`
+that Claude Code flags `isMeta` or `isCompactSummary` (a command caveat, a reminder, a compact summary) is skipped:
+it is written just before the human's own entry, which then decides whether the gap was waiting. There is no threshold: a long
 background task counts. A gap that reaches across the window start or end or a phase boundary is cut there, so the
 phases add up to the total and active time never exceeds wall time. Time before the first and after the last entry of
 the run is not counted. An agent has no wall time: its active time is the span from its first to its last entry in
