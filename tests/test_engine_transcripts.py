@@ -171,6 +171,7 @@ BROKEN_ENTRIES = {
     "content-not-a-list": lambda e: _set(e, CANARY, "message", "content"),
     "content-block-not-an-object": lambda e: _set(e, [CANARY], "message", "content"),
     "tool-use-without-id": lambda e: _set(e, [{"type": "tool_use", "name": CANARY}], "message", "content"),
+    "tool-use-id-empty": lambda e: _set(e, [{"type": "tool_use", "id": "", "name": CANARY}], "message", "content"),
     "tool-use-id-not-a-string": lambda e: _set(
         e, [{"type": "tool_use", "id": 7, "name": CANARY}], "message", "content"
     ),
@@ -427,3 +428,47 @@ def test_subagent_files_get_their_agent_type_from_the_meta_file_else_unknown(tmp
 
 def test_a_session_without_subagents_has_no_subagent_sources(tmp_path):
     assert transcripts.subagent_sources(write_jsonl(tmp_path / "session-1.jsonl", [assistant(1)])) == []
+
+
+def _broken_user_entry(seconds, **message_fields):
+    entry = user(seconds, "x")
+    entry["message"] = message_fields
+    return entry
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        pytest.param(lambda: _broken_user_entry(2), id="message-without-content"),
+        pytest.param(lambda: _broken_user_entry(2, content=None), id="content-null"),
+        pytest.param(lambda: _broken_user_entry(2, content=5), id="content-a-number"),
+        pytest.param(lambda: _broken_user_entry(2, content=["ask-1", None]), id="blocks-not-objects"),
+        pytest.param(
+            lambda: _broken_user_entry(2, content=[{"type": "text", "tool_use_id": "ask-1"}]), id="block-not-a-result"
+        ),
+        pytest.param(lambda: {**user(2, "x"), "message": "typed"}, id="message-not-an-object"),
+        pytest.param(lambda: {**user(2, "x"), "message": None}, id="message-null"),
+    ],
+)
+def test_a_user_entry_whose_content_has_no_usable_shape_is_an_event_but_no_human_input(tmp_path, build):
+    entries = [assistant(1, "msg-a", content=[tool_use("ask-1", "AskUserQuestion")]), build()]
+
+    assert _human_flags(tmp_path, entries) == [False, False]
+
+
+def test_an_entry_of_another_type_is_no_event_even_with_a_time(tmp_path):
+    entries = [{**user(1, "x"), "type": "system"}, {**human(2), "type": "attachment"}, human(3)]
+
+    result = _read(_main(tmp_path, entries))
+
+    assert [event.ts_ms for event in result.events] == [ms(3)]
+
+
+@pytest.mark.parametrize("meta", ["[]", "null", '"builder"', '{"agentType": 5}', '{"agentType": ["builder"]}'])
+def test_a_meta_file_that_is_no_object_or_has_no_string_agent_type_gives_the_unknown_agent(tmp_path, meta):
+    main = write_jsonl(tmp_path / "session-1.jsonl", [assistant(1)])
+    subs = tmp_path / "session-1" / "subagents"
+    write_jsonl(subs / "agent-a.jsonl", [assistant(2, "msg-b")])
+    (subs / "agent-a.meta.json").write_text(meta)
+
+    assert [source.agent for source in transcripts.subagent_sources(main)] == ["unknown agent"]

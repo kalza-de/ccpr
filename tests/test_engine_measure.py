@@ -406,3 +406,11 @@ def test_a_phase_whose_time_window_is_empty_does_not_warn(tmp_path):
     result = _warnings(tmp_path, run, [assistant(10, "m1"), assistant(50, "m2")])
 
     assert result.warnings == []
+
+
+def test_entries_that_lie_outside_the_window_on_one_side_add_no_active_time(tmp_path):
+    before = [assistant(-50, "m1"), assistant(-30, "m2")]
+    after = [assistant(200, "m3"), assistant(300, "m4")]
+
+    assert _active(tmp_path, before) == 0
+    assert _active(tmp_path, after) == 0
