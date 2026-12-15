@@ -330,7 +330,11 @@ def test_wall_time_is_the_window_and_the_phase_windows(tmp_path):
 
 
 def test_the_report_names_what_it_does_not_measure_and_reports_seconds(tmp_path):
-    entries = [assistant(10, "m1", token_usage=usage(11, 22, 33, 44), content=[bash("t1", "x")]), assistant(20, "m2")]
+    entries = [
+        assistant(10, "m1", token_usage=usage(11, 22, 33, 44), content=[bash("t1", "x")]),
+        assistant(20, "m2"),
+        assistant(40, "m3", token_usage=usage(0, 0, 0, 0)),
+    ]
     result = _compute(TWO_PHASES, _source(tmp_path, "s", entries))
 
     report = result.to_dict()
@@ -345,7 +349,60 @@ def test_the_report_names_what_it_does_not_measure_and_reports_seconds(tmp_path)
     }
 
     assert report["not_measured"] == list(measure.NOT_MEASURED) and len(report["not_measured"]) >= 6
-    assert report["total"]["active_seconds"] == 10.0 and report["total"]["wall_seconds"] == 100.0
+    assert report["total"]["active_seconds"] == 30.0 and report["total"]["wall_seconds"] == 100.0
     assert report["phases"][0]["phase"] == "a" and report["agents"][0]["agent"] == measure.MAIN_SESSION
     assert report["agents"][0]["kind"] == "main" and "wall_seconds" not in report["agents"][0]
     assert report["window"] == {"start": "2030-01-01T10:00:00.000Z", "end": "2030-01-01T10:01:40.000Z"}
+
+
+# --- phases without data -------------------------------------------------------------------------------------
+
+
+def _warnings(tmp_path, run_timeline, entries, *extra):
+    return _compute(run_timeline, _source(tmp_path, "s", entries), *extra)
+
+
+def test_a_phase_without_a_counted_message_makes_the_result_incomplete_and_is_named(tmp_path):
+    result = _warnings(tmp_path, TWO_PHASES, [assistant(10, "m1"), human(70)])
+
+    assert result.warnings == ["no transcript entry was found for phase b: its numbers are missing, not zero"]
+    assert result.complete is False
+    assert result.to_dict()["complete"] is False
+    assert result.to_dict()["warnings"] == result.warnings
+
+
+def test_a_message_outside_the_window_does_not_count_for_a_phase(tmp_path):
+    result = _warnings(tmp_path, TWO_PHASES, [assistant(-5, "m1"), assistant(50, "m2")])
+
+    assert result.warnings == ["no transcript entry was found for phase a: its numbers are missing, not zero"]
+
+
+def test_a_message_of_a_subagent_counts_for_its_phase(tmp_path):
+    main = _source(tmp_path, "s", [assistant(10, "m1")])
+    sub = _source(tmp_path, "a1", [assistant(50, "m2")], "subagent", "builder")
+
+    assert _compute(TWO_PHASES, main, sub).warnings == []
+
+
+def test_a_phase_with_a_message_in_only_one_of_its_two_stretches_does_not_warn(tmp_path):
+    run = timeline(("a", 0, 40), ("b", 40, 80), ("a", 80, 100))
+
+    result = _warnings(tmp_path, run, [assistant(90, "m1"), assistant(50, "m2")])
+
+    assert result.warnings == []
+
+
+def test_a_phase_entered_twice_without_any_message_warns_once(tmp_path):
+    run = timeline(("a", 0, 40), ("b", 40, 80), ("a", 80, 100))
+
+    result = _warnings(tmp_path, run, [assistant(50, "m1")])
+
+    assert result.warnings == ["no transcript entry was found for phase a: its numbers are missing, not zero"]
+
+
+def test_a_phase_whose_time_window_is_empty_does_not_warn(tmp_path):
+    run = timeline(("a", 0, 40), ("b", 40, 40), ("c", 40, 100))
+
+    result = _warnings(tmp_path, run, [assistant(10, "m1"), assistant(50, "m2")])
+
+    assert result.warnings == []

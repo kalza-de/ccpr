@@ -896,7 +896,8 @@ transcripts are read from `projects/` in `$CLAUDE_CONFIG_DIR` when that is set a
 default directory in your home directory (the rule `sprint run` uses for Claude Code's `.claude.json`); that Claude
 Code puts its transcripts there is assumed from the variable's name and was not verified. A session's subagents are read
 too. No transcript at all is an error (exit `1`), never zeros; a recorded session whose transcript is missing is
-named in a warning (`complete: false`) and the numbers cover the rest.
+named in a warning (`complete: false`) and the numbers cover the rest. A phase of the run that has a time window but
+no transcript entry (no assistant message in it) is named in a warning too: its numbers are missing, not zero.
 
 **What is counted.** Tokens and tool calls once per assistant message (`message.id`) and per `tool_use` id, over all
 files, since one message is often written as several transcript lines that repeat its usage. A message belongs to

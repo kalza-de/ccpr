@@ -174,6 +174,25 @@ def test_a_missing_transcript_of_one_session_gives_numbers_and_an_incomplete_war
     assert "session-gone (recorded, transcript missing)" in as_text
 
 
+def test_a_phase_without_any_transcript_entry_is_an_incomplete_warning_beside_a_missing_session(tmp_path, config_dir):
+    project_root, run_id = _closed_run(tmp_path)
+    _transcript(SESSION, [assistant(100, "late")])  # after the run's close commit: cut
+    note_dir = project_root / ".git" / "ccpr" / "run-sessions" / run_id
+    (note_dir / "session-gone").write_text("x")
+
+    as_json = json.loads(_measure(project_root, run_id, "--json").stdout)
+    as_text = _measure(project_root, run_id).stdout
+
+    expected = [
+        "no transcript found for session session-gone (recorded)",
+        "no transcript entry was found for phase triage: its numbers are missing, not zero",
+    ]
+    assert as_json["complete"] is False and as_json["warnings"] == expected
+    assert as_json["phases"][0]["output_tokens"] == 0
+    for warning in expected:
+        assert f"Incomplete: {warning}" in as_text
+
+
 def test_a_run_without_a_session_note_is_found_through_the_ccpr_calls_in_the_transcript(tmp_path, config_dir):
     project_root, run_id = _closed_run(tmp_path, session_id=None)
     folder = re.sub(r"[^A-Za-z0-9]", "-", str(project_root.resolve()))

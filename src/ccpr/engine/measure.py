@@ -16,6 +16,8 @@ type may have several; the time between two starts is not counted). The main ses
 waiting for subagents, and agents overlap, so their times do not add up to the total.
 
 Tokens and tool calls belong to the phase containing the message's own time; entries outside the window are cut.
+A phase with a time window but no counted message makes the result incomplete, with a warning that names it: its
+numbers are missing, not zero.
 """
 
 from bisect import bisect_right
@@ -85,6 +87,11 @@ class Figures:
 class PhaseRow(Figures):
     name: str = ""
     wall_ms: int = 0
+    messages: int = 0  # counted assistant messages; not part of the report
+
+    def add_message(self, message):
+        super().add_message(message)
+        self.messages += 1
 
     def to_dict(self):
         return {"phase": self.name, "wall_seconds": _seconds(self.wall_ms), **super().to_dict()}
@@ -166,13 +173,19 @@ def compute(run_timeline, result, sources):
     start_ms, end_ms = run_timeline.start_ms, run_timeline.end_ms
     active, waiting = _gaps(result.events, start_ms, end_ms)
     messages = [message for message in result.messages.values() if start_ms <= message.ts_ms <= end_ms]
+    phases = _phase_rows(run_timeline, messages, active)
     return Measurement(
         run=run_timeline.run,
         start_ms=start_ms,
         end_ms=end_ms,
-        phases=_phase_rows(run_timeline, messages, active),
+        phases=phases,
         agents=_agent_rows(result, sources, messages, waiting, start_ms, end_ms),
         total=_totals(messages, active, start_ms, end_ms),
+        warnings=[
+            f"no transcript entry was found for phase {row.name}: its numbers are missing, not zero"
+            for row in phases
+            if row.messages == 0 and row.wall_ms > 0
+        ],
     )
 
 
@@ -239,7 +252,9 @@ def measure_run(project_root, run_id):
         raise MeasureError(f"no transcript found for run {run_id} (sessions known: {len(sessions)})")
     measurement = compute(run_timeline, transcripts.read_sources(sources), sources)
     measurement.sessions = [{"id": s.id, "source": s.origin, "found": bool(s.files)} for s in sessions]
-    measurement.warnings = [f"no transcript found for session {s.id} ({s.origin})" for s in sessions if not s.files]
+    measurement.warnings = [
+        f"no transcript found for session {s.id} ({s.origin})" for s in sessions if not s.files
+    ] + measurement.warnings
     return measurement
 
 
