@@ -319,6 +319,7 @@ def test_every_review_judge_the_gate_asks_for_may_start_in_every_shipped_recipe_
                     continue
                 where = f"{recipe_id}/{entry.use} {criterion_id}"
                 assert criterion.by in allowed, where
+                assert criterion_team == (entry.team if criterion_id.startswith("regulatory:") else None), where
                 if criterion_team is not None:
                     assert criterion.fresh or criterion.by not in criterion_team, where
                 if criterion.by not in _core_and_team_judges_without_the_packs(entry):
