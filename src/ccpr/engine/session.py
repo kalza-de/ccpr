@@ -10,7 +10,7 @@ import contextlib
 from datetime import datetime, timezone
 
 from .. import atomic
-from ..sessionid import sanitize_session_id
+from ..sessionid import UnsafeSessionId, sanitize_session_id
 from . import bindings
 from .bindings import binding_dir, run_sessions_dir
 from .runs import RunNotFoundError, RunNotOpenError, load_run
@@ -31,16 +31,17 @@ def bind(project_root, session_id, run_id):
     directory = binding_dir(project_root)
     directory.mkdir(parents=True, exist_ok=True)
     atomic.write_atomic(directory / safe_id, run_id)
-    _record_session(project_root, safe_id, run_id)
 
 
-def _record_session(project_root, safe_id, run_id):
-    """Keep a local note that `safe_id` served `run_id`, for `ccpr runs measure`; unlike the binding it stays
-    after the run closes. Best effort: whatever goes wrong here (no hard links, a file where the directory
-    belongs, a read-only git directory) never makes `bind()` fail, and the run is then found through the
-    transcripts instead. The note's text is the time of the first bind and is never read.
+def record_session(project_root, session_id, run_id):
+    """Keep a local note that `session_id` served `run_id`, for `ccpr runs measure`; unlike the binding it stays
+    after the run closes. Call it where a session acts on a run, not where it only looks at one: binding a
+    session (`bind()`) does not record. Best effort: whatever goes wrong here (an unsafe id, no hard links, a
+    file where the directory belongs, a read-only git directory) never raises, and the run is then found
+    through the transcripts instead. The note's text is the time of the first record and is never read.
     """
-    with contextlib.suppress(OSError, NotImplementedError):
+    with contextlib.suppress(OSError, NotImplementedError, UnsafeSessionId):
+        safe_id = sanitize_session_id(session_id)
         directory = run_sessions_dir(project_root, run_id)
         directory.mkdir(parents=True, exist_ok=True)
         atomic.create_exclusive(directory / safe_id, datetime.now(timezone.utc).isoformat(timespec="seconds"))

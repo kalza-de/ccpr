@@ -55,6 +55,15 @@ def test_take_over_binds_session_when_set(tmp_path):
     assert bindings.bound_run(root, SESSION) == run_id
 
 
+def test_take_over_records_the_session_for_the_run(tmp_path):
+    root, run_id = _handed_over(tmp_path)
+
+    result = _take_over(root, run_id)
+
+    assert result.returncode == 0, result.stderr
+    assert bindings.recorded_sessions(root, run_id) == [SESSION]
+
+
 def test_take_over_without_session_still_works(tmp_path):
     root, run_id = _handed_over(tmp_path)
 

@@ -885,10 +885,14 @@ Code transcripts, writes nothing and commits nothing. It prints numbers, session
 paths, never transcript text. `--json` has the same numbers: `run`, `complete`, `window`, `sessions`, `phases`,
 `agents`, `total`, `warnings` and `not_measured`; times are in seconds.
 
-**Which transcripts.** The sessions of a run are the ones `bind()` noted when they were bound to it (`runs start`,
-`runs select`, `runs take-over`, the automatic selection, and every item and closing session of `sprint run`): a
-local file per run and session under `<git common dir>/ccpr/run-sessions/`, kept after the run closes
-([storage](storage.md#c-local-only)). A run started before ccpr wrote these notes has none; its sessions are found
+**Which transcripts.** The sessions of a run are the ones that acted on it and were noted for it: the session of `runs start`,
+`runs select` and `runs take-over`, every item and closing session of `sprint run`, and the session of a command that
+changes the run or acts on its behalf (`step done`, `outcome`, `gate`, `gate-manual`, `decide`, `runs bind`,
+`runs land`, `sprint start`, `sprint worktree`), also when the run was chosen with `--run`. A session that only looked
+at the run (`ccpr status`, `ccpr next`, or the binding `status` makes when one run is open) is not noted, and its
+work is not counted. The note is a local file per run and session under `<git common dir>/ccpr/run-sessions/`, kept
+after the run closes ([storage](storage.md#c-local-only)); it needs `CCPR_SESSION_ID` and is best effort, so a session
+that could not be noted is missed. A run started before ccpr wrote these notes has none; its sessions are found
 through the `ccpr` calls that name it in the project's transcripts (`step`, `outcome`, `gate`, `gate-manual`, `decide`,
 `sprint`, `runs select|take-over|abandon|land|bind` with the run id, a `runs start` whose result names it, or one of
 these calls without a run whose `--json` result has the run id as its top-level `run` field). The
@@ -1456,7 +1460,7 @@ session and goes on; start `ccpr sprint run` from the install that is first on `
 The runner changes project state in one way only: when
 a session ends without a result it parks the item with the same engine call as
 `ccpr item ask` (question under `## Open Questions`, item back to `open`). It
-also writes a session binding, a log file and the session marker per
+also writes a session binding, the run-session record, a log file and the session marker per
 session; all other writes come from the sessions it starts. It prints progress lines and a summary of done,
 parked and ended items, plus the reason if it stopped early (and the interrupted
 item, if any).

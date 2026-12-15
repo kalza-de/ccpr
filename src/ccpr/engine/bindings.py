@@ -72,7 +72,7 @@ def run_sessions_dir(project_root, run_id):
 
 
 def recorded_sessions(project_root, run_id):
-    """The ids of the sessions `session.bind()` recorded for `run_id`, sorted. Unlike a binding, a record stays
+    """The ids of the sessions `session.record_session()` recorded for `run_id`, sorted. Unlike a binding, a record stays
     after the run closes. Names that are not safe session ids and anything but a regular file are skipped.
     """
     directory = run_sessions_dir(project_root, run_id)

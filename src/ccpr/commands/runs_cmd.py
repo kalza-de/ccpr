@@ -163,6 +163,7 @@ def _run_select(args):
         return context.EXIT_USAGE_ERROR
 
     session_mod.bind(ctx.project_root, ctx.session_id, args.run_id)
+    session_mod.record_session(ctx.project_root, ctx.session_id, args.run_id)
 
     if args.json:
         print(json.dumps({"run": args.run_id, "session": ctx.session_id}, indent=2))
@@ -223,8 +224,8 @@ def _run_take_over(args):
 
 
 def _bind_session(ctx, run_id, prog):
-    """Bind the session of the environment (`CCPR_SESSION_ID`) to `run_id`, which is skipped without one; returns
-    the session id when bound, else `None` (an unsafe id is a warning)."""
+    """Bind the session of the environment (`CCPR_SESSION_ID`) to `run_id` and record it as serving the run; both
+    are skipped without a session id. Returns the session id when bound, else `None` (an unsafe id is a warning)."""
     if not ctx.session_id:
         return None
     try:
@@ -232,6 +233,7 @@ def _bind_session(ctx, run_id, prog):
     except UnsafeSessionId as exc:
         context.print_warning(prog, f"could not bind session: {exc}")
         return None
+    session_mod.record_session(ctx.project_root, ctx.session_id, run_id)
     return ctx.session_id
 
 

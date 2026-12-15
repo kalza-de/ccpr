@@ -672,6 +672,7 @@ def run_sprint(
     def start_session(label, prompt, item, head_before, sprint_head_before):
         session_id = str(uuid.uuid4())
         session.bind(project_root, session_id, run_id)
+        session.record_session(project_root, session_id, run_id)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
         log_path = logs / f"{stamp}-{label}.log"
         worktree = None if item == FINAL_SESSION else item_worktree(project_root, item)

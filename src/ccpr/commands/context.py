@@ -214,10 +214,13 @@ def resolve_run_id_for_change(ctx, explicit_run_id):
     """`resolve_run_id()` for a command that writes the run or acts on its behalf: it
     refuses (`CcprMismatchError`, exit 4) a run the installed ccpr cannot continue
     (see `runs.refuse_when_run_cannot_continue()`). Call it first, before anything is
-    written, committed or created.
+    written, committed or created. Once the run is accepted, the session of the
+    environment is recorded as having served it, whether the run came from `--run`, the
+    binding or the automatic selection; `resolve_run_id()` and `resolve_run()` never record.
     """
     run_id = resolve_run_id(ctx, explicit_run_id)
     runs_mod.refuse_when_run_cannot_continue(ctx.resolution, ctx.project_root, run_id)
+    session_mod.record_session(ctx.project_root, ctx.session_id, run_id)
     return run_id
 
 

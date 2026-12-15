@@ -255,6 +255,27 @@ def test_names_from_outside_are_sanitised_in_the_text_report(tmp_path, config_di
     assert result.returncode == 0 and "\x1b" not in result.stdout and "bad\\x1b[2Jname" in result.stdout
 
 
+def test_a_session_that_only_ran_status_is_not_measured_but_one_that_then_ran_step_done_is(tmp_path, config_dir):
+    project_root = make_project(tmp_path)
+    started = run_ccpr(project_root, "runs", "start", "bugfix", "--json", env=_env(0, CCPR_SESSION_ID=SESSION))
+    run_id = json.loads(started.stdout)["run"]
+    looker = run_ccpr(project_root, "status", env=_env(5, CCPR_SESSION_ID="looker-session"))
+    assert looker.returncode == 0, looker.stderr
+    worker_status = run_ccpr(project_root, "status", env=_env(6, CCPR_SESSION_ID="worker-session"))
+    assert worker_status.returncode == 0, worker_status.stderr
+    worked = run_ccpr(project_root, "step", "done", "investigate", env=_env(10, CCPR_SESSION_ID="worker-session"))
+    assert worked.returncode == 0, worked.stderr
+    assert run_ccpr(project_root, "outcome", "not_reproducible", env=_env(20)).returncode == 0
+    assert run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass", env=_env(30)).returncode == 0
+    for name in (SESSION, "looker-session", "worker-session"):
+        _transcript(name, [assistant(12, f"m-{name}", token_usage=usage(1, 1, 1, 1))])
+
+    report = json.loads(_measure(project_root, run_id, "--json").stdout)
+
+    assert [s["id"] for s in report["sessions"]] == [SESSION, "worker-session"]
+    assert report["total"]["output_tokens"] == 2
+
+
 def test_every_session_that_bound_to_the_run_is_measured_as_for_a_sprint_runs_item_sessions(tmp_path, config_dir):
     sessions = ("item-session-1", "item-session-2")
     project_root, run_id = _closed_run(tmp_path, session_id=None, extra_sessions=sessions)
