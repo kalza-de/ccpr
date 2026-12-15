@@ -217,3 +217,18 @@ def test_a_close_commit_older_than_the_start_commit_is_refused(project):
 
     with pytest.raises(MeasureError, match="older than its start commit"):
         runtimeline.run_timeline(project, RUN)
+
+
+def test_phase_changes_committed_in_the_same_second_keep_their_history_order(project):
+    engine_commit(project, RUN, "start", 0)
+    engine_commit(project, RUN, "gate-pass", 10, "phase: build -> review")
+    engine_commit(project, RUN, "gate-pass", 10, "phase: review -> retro")
+    engine_commit(project, RUN, "close", 100)
+
+    timeline = runtimeline.run_timeline(project, RUN)
+
+    assert _segments(timeline) == [
+        ("build", ms(0), ms(10)),
+        ("review", ms(10), ms(10)),
+        ("retro", ms(10), ms(100)),
+    ]

@@ -72,14 +72,14 @@ def _run_events(project_root, run_id):
             "--format=%cI%x00%s%x00%b%x01",
         ],
     )
-    events = []
+    events = []  # newest first: git lists a parent after its child when their times are equal
     for record in output.split(_RECORD_SEPARATOR):
         if not record.strip():
             continue
         committed, subject, body = record.lstrip("\n").split(_FIELD_SEPARATOR, 2)
         if subject.startswith(prefix):
             events.append(_Event(_to_ms(committed), subject[len(prefix) :], body))
-    return sorted(events, key=lambda event: event.ts_ms)
+    return sorted(reversed(events), key=lambda event: event.ts_ms)
 
 
 def _to_ms(iso_time):
