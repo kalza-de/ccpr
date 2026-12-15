@@ -6,10 +6,13 @@ store is `bindings`.
 via `ccpr.sessionid.sanitize_session_id()` before using it as a path component.
 """
 
+import contextlib
+from datetime import datetime, timezone
+
 from .. import atomic
 from ..sessionid import sanitize_session_id
 from . import bindings
-from .bindings import binding_dir
+from .bindings import binding_dir, run_sessions_dir
 from .runs import RunNotFoundError, RunNotOpenError, load_run
 
 
@@ -28,6 +31,19 @@ def bind(project_root, session_id, run_id):
     directory = binding_dir(project_root)
     directory.mkdir(parents=True, exist_ok=True)
     atomic.write_atomic(directory / safe_id, run_id)
+    _record_session(project_root, safe_id, run_id)
+
+
+def _record_session(project_root, safe_id, run_id):
+    """Keep a local note that `safe_id` served `run_id`, for `ccpr runs measure`; unlike the binding it stays
+    after the run closes. Best effort: whatever goes wrong here (no hard links, a file where the directory
+    belongs, a read-only git directory) never makes `bind()` fail, and the run is then found through the
+    transcripts instead. The note's text is the time of the first bind and is never read.
+    """
+    with contextlib.suppress(OSError, NotImplementedError):
+        directory = run_sessions_dir(project_root, run_id)
+        directory.mkdir(parents=True, exist_ok=True)
+        atomic.create_exclusive(directory / safe_id, datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
 
 def bound_run_state(project_root, session_id):

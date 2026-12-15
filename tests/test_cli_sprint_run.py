@@ -198,6 +198,18 @@ def test_each_session_is_bound_to_the_run_through_the_existing_session_binding(t
     assert binding.read_text(encoding="utf-8").strip() == run_id
 
 
+def test_each_session_is_recorded_for_the_run_so_that_runs_measure_finds_it(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
+
+    session_ids = [call["argv"][call["argv"].index("--session-id") + 1] for call in _calls(tmp_path)]
+    assert len(session_ids) == 2
+    recorded = project_root / ".git" / "ccpr" / "run-sessions" / run_id
+    assert sorted(path.name for path in recorded.iterdir()) == sorted(session_ids)
+
+
 def test_an_item_that_ended_open_with_a_new_question_is_parked_and_the_next_one_is_built(tmp_path):
     project_root, _run_id = _project(tmp_path)
     first = _item(project_root, "A", priority="high")

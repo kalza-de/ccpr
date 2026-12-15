@@ -12,10 +12,11 @@ sanitizes it via `ccpr.sessionid.sanitize_session_id()` before using it as
 a path component.
 """
 
-from ..sessionid import sanitize_session_id
+from ..sessionid import UnsafeSessionId, sanitize_session_id
 from . import gitops
 
 _SESSIONS_SUBDIR = ("ccpr", "sessions")
+_RUN_SESSIONS_SUBDIR = ("ccpr", "run-sessions")
 
 
 def binding_dir(project_root):
@@ -57,3 +58,32 @@ def bound_run(project_root, session_id):
     if not path.is_file():
         return None
     return path.read_text(encoding="utf-8").strip()
+
+
+def run_sessions_dir(project_root, run_id):
+    """Where the sessions that served `run_id` are recorded (`ccpr/run-sessions/<run id>/`), local like the
+    bindings. `run_id` is checked with the session-id allowlist, which a run id satisfies, so it cannot leave
+    the directory.
+    """
+    directory = gitops.common_dir(project_root)
+    for part in _RUN_SESSIONS_SUBDIR:
+        directory = directory / part
+    return directory / sanitize_session_id(run_id)
+
+
+def recorded_sessions(project_root, run_id):
+    """The ids of the sessions `session.bind()` recorded for `run_id`, sorted. Unlike a binding, a record stays
+    after the run closes. Names that are not safe session ids and anything but a regular file are skipped.
+    """
+    directory = run_sessions_dir(project_root, run_id)
+    if not directory.is_dir():
+        return []
+    recorded = []
+    for path in directory.iterdir():
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            recorded.append(sanitize_session_id(path.name))
+        except UnsafeSessionId:
+            continue
+    return sorted(recorded)
