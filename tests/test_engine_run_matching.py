@@ -1,6 +1,7 @@
 """Finding the sessions of a run that was started before sessions were recorded: through the `ccpr` calls that
 name the run in the transcripts of this project."""
 
+import json
 import re
 
 import pytest
@@ -129,6 +130,7 @@ def _run_field(run, indent=2):
         "ccpr decide d1 retry --json",
         "ccpr runs select --json",
         "ccpr runs select",
+        "ccpr runs abandon --reason x --json",
         "cd /somewhere && ccpr step done plan --json",
     ],
 )
@@ -213,6 +215,7 @@ def test_a_result_of_another_tool_call_with_the_run_field_is_not_matched(project
         f"ccpr step done plan --run change-ffff && echo {RUN}",
         f"ccpr runs select change-ffff # {RUN}",
         f"ccpr runs land {RUN}",
+        f"ccpr item land --run {RUN}",
         "ccpr runs start change",
     ],
 )
@@ -230,6 +233,69 @@ def test_a_run_id_in_text_or_in_another_tool_is_not_matched(project):
         assistant(4, "msg-c", content=[tool_use("t2", "Edit", command=f"ccpr gate --run {RUN}")]),
     ]
     _session(project, "session-1", entries)
+
+    assert _found(project) == []
+
+
+def _tool_block(**fields):
+    return {"type": "tool_use", "name": "Bash", "id": "t0", **fields}
+
+
+def _entry_line(content):
+    """A transcript line; the `note` lets it past the scan's line prefilter, which looks for `ccpr`."""
+    return json.dumps({"note": "ccpr", "message": {"content": content}})
+
+
+UNUSABLE_LINES = {
+    "json-but-no-object": '["ccpr"]',
+    "no-message": '{"note": "ccpr"}',
+    "message-not-an-object": '{"message": "ccpr"}',
+    "content-a-string": '{"message": {"content": "ccpr"}}',
+    "content-a-number": '{"note": "ccpr", "message": {"content": 5}}',
+    "block-not-an-object": _entry_line(["ccpr", None]),
+    "input-missing": _entry_line([_tool_block(description="ccpr")]),
+    "input-null": _entry_line([_tool_block(input=None, description="ccpr")]),
+    "input-not-an-object": _entry_line([_tool_block(input="ccpr")]),
+    "command-missing": _entry_line([_tool_block(input={"description": "ccpr"})]),
+    "command-not-a-string": _entry_line([_tool_block(input={"command": ["ccpr", "gate"]})]),
+    "bare-ccpr-call": _entry_line([_tool_block(input={"command": "ccpr"})]),
+    "bare-ccpr-runs-call": _entry_line([_tool_block(input={"command": "ccpr runs"})]),
+    "result-content-null": _entry_line([{"type": "tool_result", "tool_use_id": "t0", "content": None}]),
+    "result-content-not-text": _entry_line(
+        [{"type": "tool_result", "tool_use_id": "t0", "content": ["x", {"type": "image"}, {"text": None}]}]
+    ),
+}
+
+
+@pytest.mark.parametrize("unusable", sorted(UNUSABLE_LINES))
+def test_a_line_that_is_no_usable_entry_does_not_hide_a_later_call_that_names_the_run(project, unusable):
+    path = _session(project, "session-1", [_call(f"ccpr gate --run {RUN}")])
+    path.write_text(UNUSABLE_LINES[unusable] + "\n" + path.read_text())
+
+    assert _found(project) == ["session-1"]
+
+
+@pytest.mark.parametrize("unusable", ["result-content-null", "result-content-not-text"])
+def test_a_result_without_usable_text_names_no_run(project, unusable):
+    start = _entry_line([_tool_block(input={"command": "ccpr runs start change"})])
+    unnamed = _entry_line([_tool_block(id="t1", input={"command": "ccpr step done plan --json"})])
+    path = _session(project, "session-1", [])
+    path.write_text(
+        "\n".join([start, unnamed, UNUSABLE_LINES[unusable], UNUSABLE_LINES[unusable].replace("t0", "t1")]) + "\n"
+    )
+
+    assert _found(project) == []
+
+
+def test_a_block_that_is_no_bash_tool_call_or_no_tool_result_is_not_read_as_one(project):
+    command = {"command": f"ccpr gate --run {RUN}"}
+    lines = [
+        _entry_line([{"type": "server_tool_use", "name": "Bash", "id": "t0", "input": command}]),
+        _entry_line([_tool_block(input={"command": "ccpr runs start change"})]),
+        _entry_line([{"type": "text", "tool_use_id": "t0", "content": f"started {RUN}  change@1"}]),
+    ]
+    path = _session(project, "session-1", [])
+    path.write_text("\n".join(lines) + "\n")
 
     assert _found(project) == []
 
@@ -307,3 +373,11 @@ def test_an_unreadable_transcript_is_skipped(project, tmp_path):
     (folder / "linked.jsonl").symlink_to(real)
 
     assert _found(project) == ["good"]
+
+
+def test_a_start_of_something_else_is_no_runs_start(project):
+    entries = [_call("systemctl --user start ccpr", "start-1"), result_entry(2, "start-1")]
+    entries[1]["message"]["content"][0]["content"] = f"started {RUN}  change@1  phase=plan iteration=0"
+    _session(project, "session-1", entries)
+
+    assert _found(project) == []

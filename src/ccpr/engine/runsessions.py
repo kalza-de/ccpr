@@ -77,7 +77,8 @@ def _names_run(path, run_id):
             if not isinstance(block, dict):
                 continue
             if block.get("type") == "tool_use" and block.get("name") == "Bash":
-                command = (block.get("input") or {}).get("command")
+                tool_input = block.get("input")
+                command = tool_input.get("command") if isinstance(tool_input, dict) else None
                 if isinstance(command, str) and _command_names_run(
                     command, run_id, start_calls, unnamed_calls, block.get("id")
                 ):
@@ -99,7 +100,6 @@ def _command_names_run(command, run_id, start_calls, unnamed_calls, tool_id):
             words = segment.split()
         if words[:2] == ["ccpr", "runs"] and words[2:3] == ["start"]:
             start_calls.add(tool_id)
-            continue
         names = _run_named_by_changing_call(words)
         if names == run_id:
             return True
@@ -131,7 +131,8 @@ def _run_named_by_changing_call(words):
 
 def _result_text(content):
     if isinstance(content, list):
-        content = "\n".join(block.get("text", "") for block in content if isinstance(block, dict))
+        texts = (block.get("text") for block in content if isinstance(block, dict))
+        content = "\n".join(text for text in texts if isinstance(text, str))
     return content if isinstance(content, str) else ""
 
 
