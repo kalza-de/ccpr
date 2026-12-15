@@ -22,6 +22,9 @@ Phases in `src/ccpr/data/phases/*/manifest.md`, usable by any recipe:
     (`Instinct-Revoked:` reverses one).
   - A change to the process under `.ccpr-custom/` is only proposed in the
     report for the human to decide; never a file of the installed package.
+  - A lesson that needs a check or a wall instead of prose (see
+    [ADR 0010](../adr/0010-wall-check-request.md)) is only proposed in the
+    report, with its level.
   - It writes `.ccpr-docs/retros/<run>-<phase>-<iteration>.md`, whose sections are
     the phase's exit check, and shows the human a short list of what was
     written.

@@ -93,7 +93,8 @@ entry: read it back with `ccpr inbox --all --json` (`reference` or `reason`).
   plus what the targets above created: work items, instinct commits, rule
   commits.
 - The retro report under `.ccpr-docs/retros/`. Process changes it finds are only
-  proposed there, never applied; you decide.
+  proposed there, never applied; you decide. So is a lesson that needs a
+  check or a wall instead of prose.
 
 ## Pitfalls
 

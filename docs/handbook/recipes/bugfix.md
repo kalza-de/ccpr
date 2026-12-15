@@ -221,8 +221,8 @@ The orchestrator reflects on the run and on the conversation, above all on
 what you had to correct. It writes 0 to 3 instincts, each in exactly one
 place: an agent's `.claude/agent-memory/<agent>/MEMORY.md` or an orchestrator
 rule `.claude/rules/<topic>.md`, one commit each with an `Instinct:` trailer.
-A change to a recipe or to the constitution is only proposed in the report, for
-you to decide. "Nothing learned" is a valid result.
+A change to a recipe or to the constitution, and a lesson that needs a check or
+a wall instead of prose, is only proposed in the report, for you to decide. "Nothing learned" is a valid result.
 
 The report is `.ccpr-docs/retros/<run>-retro-0.md` with the sections `What happened`,
 `Went well`, `Went wrong`, `Instincts` and `Proposals`. Nothing waits for your
