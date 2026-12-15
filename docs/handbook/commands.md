@@ -893,7 +893,8 @@ at the run (`ccpr status`, `ccpr next`, or the binding `status` makes when one r
 work is not counted. The note is a local file per run and session under `<git common dir>/ccpr/run-sessions/`, kept
 after the run closes ([storage](storage.md#c-local-only)); it needs `CCPR_SESSION_ID` and is best effort, so a session
 that could not be noted is missed. A run started before ccpr wrote these notes has none; its sessions are found
-through the `ccpr` calls that name it in the project's transcripts (`step`, `outcome`, `gate`, `gate-manual`, `decide`,
+through the `ccpr` calls that name it in the project's transcripts (also behind `NAME=value` words or
+`caffeinate` with its flags, but no other wrapper; `step`, `outcome`, `gate`, `gate-manual`, `decide`,
 `sprint`, `runs select|take-over|abandon|land|bind` with the run id, a `runs start` whose result names it, or one of
 these calls without a run whose `--json` result has the run id as its top-level `run` field). The
 transcripts are read from `projects/` in `$CLAUDE_CONFIG_DIR` when that is set and not empty, else in Claude Code's

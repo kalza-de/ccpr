@@ -71,6 +71,68 @@ def test_a_ccpr_call_that_changes_the_run_names_it(project, command):
 
 
 @pytest.mark.parametrize(
+    "command",
+    [
+        f"caffeinate -i ccpr gate --run {RUN}",
+        f"caffeinate ccpr gate --run {RUN}",
+        f"caffeinate -dimsu ccpr step done plan --run {RUN}",
+        f"caffeinate -i -t 3600 ccpr gate --run {RUN}",
+        f"caffeinate -w 4242 ccpr outcome bug --run {RUN}",
+        f"CCPR_SESSION_ID=abc ccpr gate --run {RUN}",
+        f"A=1 B='two words' ccpr gate --run {RUN}",
+        f"CCPR_SESSION_ID=abc caffeinate -i ccpr gate --run {RUN}",
+        f"cd /somewhere && caffeinate -i ccpr runs select {RUN}",
+    ],
+)
+def test_a_ccpr_call_behind_an_env_assignment_or_caffeinate_names_the_run(project, command):
+    _session(project, "session-1", [_call(command)])
+
+    assert _found(project) == ["session-1"]
+
+
+def test_a_wrapped_runs_start_whose_result_names_the_run_is_matched(project):
+    entries = [_call("caffeinate -i ccpr runs start change", "start-1"), result_entry(2, "start-1")]
+    entries[1]["message"]["content"][0]["content"] = f"started {RUN}  change@1  phase=plan iteration=0"
+    _session(project, "session-1", entries)
+
+    assert _found(project) == ["session-1"]
+
+
+def test_a_wrapped_call_without_a_run_whose_result_names_the_run_is_matched(project):
+    _call_with_result(project, "caffeinate -i ccpr gate --json", _run_field(RUN))
+
+    assert _found(project) == ["session-1"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"echo ccpr gate --run {RUN}",
+        f"echo caffeinate -i ccpr gate --run {RUN}",
+        f"caffeinate -i echo ccpr gate --run {RUN}",
+        f"caffeinate -i git log --grep {RUN}",
+        f"caffeinate -i -- ccpr gate --run {RUN}",
+        f"caffeinate -t ccpr gate --run {RUN}",
+        f"nice -n 5 ccpr gate --run {RUN}",
+        f"env CCPR_SESSION_ID=abc ccpr gate --run {RUN}",
+        f"A=1 echo ccpr gate --run {RUN}",
+        f"A=1 caffeinate -i ccpr gate --run change-ffff && echo {RUN}",
+        f"caffeinate -i ccpr status --run {RUN}",
+        f"A=1 B ccpr gate --run {RUN}",
+        "caffeinate -i ccpr runs start change",
+        "A=1; echo ccpr",
+        "A=1 B=2; echo ccpr",
+        "caffeinate; echo ccpr",
+        "caffeinate -i -t; echo ccpr",
+    ],
+)
+def test_a_wrapper_that_is_not_an_env_assignment_or_caffeinate_leaves_the_call_unmatched(project, command):
+    _session(project, "session-1", [_call(command)])
+
+    assert _found(project) == []
+
+
+@pytest.mark.parametrize(
     "result",
     [
         f"some other output\nstarted {RUN}  change@1  phase=plan iteration=0\nmore output",

@@ -1,6 +1,7 @@
 """Finding the sessions of a run that has no record of them (`bindings.recorded_sessions`), for
 `ccpr runs measure`: a main transcript of this project counts as a session of the run when one of its Bash
-tool calls is a `ccpr` call that changes the run and names it, a `ccpr runs start` whose result names it, or a
+tool calls is a `ccpr` call (also behind `NAME=value` words or `caffeinate` with its flags) that changes the run
+and names it, a `ccpr runs start` whose result names it, or a
 `ccpr` call that changes the run and names none whose result carries `"run": "<id>"` as a top-level field of
 its pretty-printed `--json` output (a session that went on with the run without `--run`). A call that names
 another run never matches through its result.
@@ -25,6 +26,9 @@ _SEGMENT_SEPARATORS = re.compile(r"&&|;|\||\n")
 _CHANGING_COMMANDS = {"step", "outcome", "gate", "gate-manual", "decide", "sprint"}
 _CHANGING_RUNS_COMMANDS = {"select", "take-over", "abandon", "land", "bind"}
 _RUNS_COMMANDS_WITH_RUN_ARGUMENT = {"select", "take-over", "abandon"}
+_ENV_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+_CAFFEINATE_FLAG = re.compile(r"-[A-Za-z]+")
+_CAFFEINATE_FLAGS_WITH_ARGUMENT = {"-t", "-w"}
 _STARTED_LINE = re.compile(r"^started (\S+)", re.MULTILINE)
 _NO_RUN = None
 _NOT_A_CHANGING_CALL = ""
@@ -98,6 +102,7 @@ def _command_names_run(command, run_id, start_calls, unnamed_calls, tool_id):
             words = shlex.split(segment)
         except ValueError:
             words = segment.split()
+        words = _without_wrapper(words)
         if words[:2] == ["ccpr", "runs"] and words[2:3] == ["start"]:
             start_calls.add(tool_id)
         names = _run_named_by_changing_call(words)
@@ -106,6 +111,20 @@ def _command_names_run(command, run_id, start_calls, unnamed_calls, tool_id):
         if names == _NO_RUN:
             unnamed_calls.add(tool_id)
     return False
+
+
+def _without_wrapper(words):
+    """`words` without what may stand before `ccpr`: `NAME=value` words, then `caffeinate` with its flags. Any
+    other wrapper (`env`, `nice`, `time`, `--`) is left in place, and the call behind it is not recognised."""
+    start = 0
+    while start < len(words) and _ENV_ASSIGNMENT.match(words[start]):
+        start += 1
+    if words[start : start + 1] != ["caffeinate"]:
+        return words[start:]
+    start += 1
+    while start < len(words) and _CAFFEINATE_FLAG.fullmatch(words[start]):
+        start += 2 if words[start] in _CAFFEINATE_FLAGS_WITH_ARGUMENT else 1
+    return words[start:]
 
 
 def _run_named_by_changing_call(words):
