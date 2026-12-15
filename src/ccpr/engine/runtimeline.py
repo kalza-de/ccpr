@@ -68,6 +68,10 @@ def _run_events(project_root, run_id):
         [
             "log",
             "--all",
+            # pinned against the user's git configuration (grep.patternType, log.showSignature, i18n.*Encoding)
+            "--fixed-strings",
+            "--no-show-signature",
+            "--encoding=UTF-8",
             f"--grep={prefix}",
             "--format=%cI%x00%s%x00%b%x01",
         ],

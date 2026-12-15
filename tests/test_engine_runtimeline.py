@@ -232,3 +232,70 @@ def test_phase_changes_committed_in_the_same_second_keep_their_history_order(pro
         ("review", ms(10), ms(10)),
         ("retro", ms(10), ms(100)),
     ]
+
+
+# -- the git configuration of the user does not change what is read ------------------------------------
+
+
+def _config(project, key, value):
+    subprocess.run(["git", "-C", str(project), "config", key, value], check=True)
+
+
+def _a_run_with_a_start_and_a_close(project, *, close_body="recipe: change\nresult: done"):
+    engine_commit(project, RUN, "start", 10)
+    engine_commit(project, RUN, "close", 90, close_body)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("grep.patternType", "extended"),
+        ("grep.patternType", "perl"),
+        ("grep.extendedRegexp", "true"),
+    ],
+)
+def test_a_grep_setting_that_reads_the_parentheses_of_the_subject_as_a_group_changes_nothing(project, key, value):
+    _a_run_with_a_start_and_a_close(project)
+    _config(project, key, value)
+
+    timeline = runtimeline.run_timeline(project, RUN)
+
+    assert (timeline.start_ms, timeline.end_ms) == (ms(10), ms(90))
+
+
+@pytest.mark.parametrize("encoding_key", ["i18n.logOutputEncoding", "i18n.commitEncoding"])
+def test_an_output_encoding_setting_does_not_garble_a_non_ascii_message(project, encoding_key):
+    _a_run_with_a_start_and_a_close(project, close_body="recipe: change\nnote: café\nresult: done")
+    _config(project, encoding_key, "ISO-8859-1")
+
+    timeline = runtimeline.run_timeline(project, RUN)
+
+    assert (timeline.start_ms, timeline.end_ms) == (ms(10), ms(90))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the fake gpg is a shell script")
+def test_a_signature_check_that_prints_into_the_log_changes_nothing(project, tmp_path):
+    fake_gpg = tmp_path / "fake-gpg.sh"
+    fake_gpg.write_text(
+        "#!/bin/sh\n"
+        'for argument in "$@"; do\n'
+        '  if [ "$argument" = --verify ]; then\n'
+        '    echo "gpg: Good signature from fake" >&2\n'
+        '    echo "[GNUPG:] GOODSIG AAAA fake" >&2\n'
+        '    echo "[GNUPG:] VALIDSIG AAAA 2026-01-01 1 0 4 0 1 8 00 AAAA" >&2\n'
+        "    exit 0\n"
+        "  fi\n"
+        "done\n"
+        "cat >/dev/null\n"
+        'echo "[GNUPG:] SIG_CREATED D 1 8 00 1 AAAA" >&2\n'
+        "printf -- '-----BEGIN PGP SIGNATURE-----\\n\\nZmFrZQ==\\n-----END PGP SIGNATURE-----\\n'\n"
+    )
+    fake_gpg.chmod(0o755)
+    _config(project, "gpg.program", str(fake_gpg))
+    _config(project, "commit.gpgsign", "true")
+    _a_run_with_a_start_and_a_close(project)
+    _config(project, "log.showSignature", "true")
+
+    timeline = runtimeline.run_timeline(project, RUN)
+
+    assert (timeline.start_ms, timeline.end_ms) == (ms(10), ms(90))
