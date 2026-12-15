@@ -293,8 +293,24 @@ def test_a_prompt_without_an_origin_is_no_human_input(tmp_path):
     assert _human_flags(tmp_path, [user(1, "headless prompt")]) == [False]
 
 
-def test_a_compact_summary_is_no_human_input(tmp_path):
-    assert _human_flags(tmp_path, [user(1, "summary", isCompactSummary=True)]) == [False]
+def test_a_technical_entry_without_an_origin_is_no_event(tmp_path):
+    entries = [
+        user(1, "summary", isCompactSummary=True),
+        user(2, "<local-command-caveat>c</local-command-caveat>", isMeta=True),
+        user(3, "<system-reminder>r", isMeta=True),
+        human(4),
+    ]
+
+    result = _read(Source(write_jsonl(tmp_path / "s.jsonl", entries), "main", None))
+
+    assert [event.ts_ms for event in result.events] == [ms(4)]
+
+
+@pytest.mark.parametrize("extra", [{"isMeta": True}, {"isCompactSummary": True}])
+def test_a_meta_or_compact_entry_with_an_origin_stays_an_event(tmp_path, extra):
+    entries = [user(1, "n", origin={"kind": "task-notification"}, **extra)]
+
+    assert _human_flags(tmp_path, entries) == [False]
 
 
 @pytest.mark.parametrize("text", ["<bash-input>ls</bash-input>", "<command-name>/clear</command-name>"])

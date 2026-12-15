@@ -211,6 +211,42 @@ def test_a_gap_ended_by_a_task_notification_or_an_agent_message_is_active(tmp_pa
     assert _active(tmp_path, entries) == 70 * SEC
 
 
+def test_a_gap_ended_by_a_caveat_before_a_typed_command_is_waiting(tmp_path):
+    entries = [
+        assistant(10, "m1"),
+        user(70, "<local-command-caveat>c</local-command-caveat>", isMeta=True),
+        user(70, "<command-name>/clear</command-name>"),
+        assistant(72, "m2"),
+    ]
+
+    assert _active(tmp_path, entries) == 2 * SEC
+
+
+def test_a_gap_ended_by_a_compact_summary_before_a_typed_prompt_is_waiting(tmp_path):
+    entries = [assistant(10, "m1"), user(70, "summary", isCompactSummary=True), human(70), assistant(72, "m2")]
+
+    assert _active(tmp_path, entries) == 2 * SEC
+
+
+def test_a_gap_ended_by_a_compact_summary_before_a_task_notification_is_active(tmp_path):
+    entries = [
+        assistant(10, "m1"),
+        user(70, "summary", isCompactSummary=True),
+        user(70, "<task-notification>x</task-notification>", origin={"kind": "task-notification"}),
+    ]
+
+    assert _active(tmp_path, entries) == 60 * SEC
+
+
+def test_a_task_notification_that_is_also_meta_still_ends_an_active_gap(tmp_path):
+    entries = [
+        assistant(10, "m1"),
+        user(70, "<task-notification>x</task-notification>", origin={"kind": "task-notification"}, isMeta=True),
+    ]
+
+    assert _active(tmp_path, entries) == 60 * SEC
+
+
 def test_a_gap_ended_by_an_entry_of_a_subagent_file_is_active_even_when_it_opens_with_a_prompt(tmp_path):
     main = _source(tmp_path, "s", [assistant(10, "m1")])
     sub = _source(tmp_path, "a1", [human(60), assistant(65, "m2")], "subagent", "builder")

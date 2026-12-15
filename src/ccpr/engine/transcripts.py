@@ -4,7 +4,8 @@ The transcript format is Claude Code's own and undocumented, so this module is s
 counts and lenient about the rest: every `assistant` line is a counted entry and must carry the fields
 below, else the read fails naming the file, the line and the Claude Code version (never the content);
 entries of any other type are not counted and are only looked at for their time and for whether a human
-wrote them. A line that is not a JSON object fails too, except the last line of a file that has no line
+wrote them. A `user` entry without an `origin` that is flagged `isMeta` or `isCompactSummary` is Claude
+Code's own bookkeeping before a human's entry and is no event at all. A line that is not a JSON object fails too, except the last line of a file that has no line
 ending and does not parse: it is still being written.
 
 Counted per message id, not per line: one assistant message is often written as several lines that
@@ -140,11 +141,18 @@ def _read_entry(entry, index, source, where, version, result, seen_tool_ids, ask
         ts_ms = _counted_entry_time(entry, where, version)
         _count_message(entry, ts_ms, index, where, version, result, seen_tool_ids, ask_ids)
         result.events.append(Event(ts_ms, False, index))
-    elif entry_type == "user":
+    elif entry_type == "user" and not _is_technical(entry):
         ts_ms = _timestamp_ms(entry.get("timestamp"))
         if ts_ms is not None:
             human = source.kind == "main" and _is_human_input(entry, ask_ids)
             result.events.append(Event(ts_ms, human, index))
+
+
+def _is_technical(entry):
+    """An entry Claude Code writes for itself, just before the human's own entry (a command caveat, a reminder, a
+    compact summary): it has no `origin` and is flagged `isMeta` or `isCompactSummary`. It is no event: the
+    entry after it decides whether the gap before was waiting for a human."""
+    return not entry.get("origin") and bool(entry.get("isMeta") or entry.get("isCompactSummary"))
 
 
 def _timestamp_ms(value):
