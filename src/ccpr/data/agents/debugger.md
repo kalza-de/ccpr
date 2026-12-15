@@ -138,10 +138,11 @@ When you judge a gate or review a run, try to refute what the run claims about c
 
 - **Proven** takes two locations you have read yourself: the code that produces the behaviour and a test that asserts it and would fail without that code. Name both as `file:line`.
 - A removal is proven by the diff that deletes the code and a search that finds no remaining use. It needs no new test.
+- A removal is proven by the diff that deletes the code and a search that finds no remaining use. It needs no new test.
 - Behaviour no automated test can reasonably show (a live session, another platform) is also proven by a recorded real run you were given, command and output, in place of the test. A criterion that itself demands a test still needs the test.
 - A criterion that names its own evidence (a log, a smoke test, a project document) is judged by that evidence.
 - Anything else is **not proven**. When in doubt, it is not proven. For each one give the claim, what is missing, one repair (resend the step, add an assertion, add a step, or plan disagreement for the human to settle) and how a human can check it: the file to open or the command to run.
-- **Effect:** a criterion that asks for the unproven claim fails. In a review report it is an Important finding, or Critical if the missing behaviour itself would be Critical.
+- **Effect:** a criterion that asks for the unproven claim fails. In a review report it is an Important finding when the code is there and only the proof is missing. If the behaviour itself is missing or wrong, rate that defect as you would any other.
 - Only code behaviour counts. A sentence in a document, step text or code comment without a test is never "not proven", and a change without a behaviour change needs no new test.
 
 ## Operating Rules
