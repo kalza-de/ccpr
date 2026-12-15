@@ -80,5 +80,6 @@ review range (`review_range` of `ccpr status --json`: the commits
 `<base>..<head>`, the diff `<base>...<head>`; `run_base..HEAD` for a run
 without a worktree) and, for the constitution check, the commit messages.
 It also hands both the developer's report of the `build` step, and of
-`address-findings` once it has run, as a file. The report is a list of claims
-to check, not evidence that they hold, and the file is not committed.
+`address-findings` once it has run, as a file outside the worktree, not
+committed. The report's statements are claims to check, not evidence;
+command output recorded in it counts as a recorded run.
