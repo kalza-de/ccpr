@@ -414,3 +414,21 @@ def test_entries_that_lie_outside_the_window_on_one_side_add_no_active_time(tmp_
 
     assert _active(tmp_path, before) == 0
     assert _active(tmp_path, after) == 0
+
+
+def test_a_second_path_to_a_listed_file_is_dropped_and_the_first_spelling_stays(tmp_path):
+    real = tmp_path / "real.jsonl"
+    real.write_text("{}\n")
+    alias = tmp_path / "alias.jsonl"
+    alias.symlink_to(real)
+    other = tmp_path / "other.jsonl"
+    other.write_text("{}\n")
+
+    assert measure._distinct_files([alias, real, other, alias]) == [alias, other]
+
+
+def test_a_file_that_cannot_be_examined_is_kept_once_per_path(tmp_path):
+    missing = tmp_path / "missing.jsonl"
+    also_missing = tmp_path / "also-missing.jsonl"
+
+    assert measure._distinct_files([missing, also_missing, missing]) == [missing, also_missing]

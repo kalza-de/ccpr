@@ -276,6 +276,25 @@ def test_a_session_that_only_ran_status_is_not_measured_but_one_that_then_ran_st
     assert report["total"]["output_tokens"] == 2
 
 
+def test_a_transcript_reached_under_two_paths_is_read_once(tmp_path, config_dir):
+    project_root, run_id = _closed_run(tmp_path)
+    naming_call = assistant(
+        8,
+        "m-named",
+        token_usage=usage(0, 0, 0, 0),
+        content=[bash("t-named", f"ccpr step done investigate --run {run_id}")],
+    )
+    real = _transcript(SESSION, [*_typical_entries(), naming_call], folder="-some-project")
+    alias = _projects() / re.sub(r"[^A-Za-z0-9]", "-", str(project_root.resolve()))
+    alias.symlink_to(real.parent, target_is_directory=True)
+    assert os.path.samefile(real, alias / real.name) and alias != real.parent
+
+    report = json.loads(_measure(project_root, run_id, "--json").stdout)
+
+    assert [agent["starts"] for agent in report["agents"]] == [1]
+    assert report["total"]["output_tokens"] == 222
+
+
 def test_every_session_that_bound_to_the_run_is_measured_as_for_a_sprint_runs_item_sessions(tmp_path, config_dir):
     sessions = ("item-session-1", "item-session-2")
     project_root, run_id = _closed_run(tmp_path, session_id=None, extra_sessions=sessions)

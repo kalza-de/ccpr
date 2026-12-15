@@ -20,6 +20,7 @@ A phase with a time window but no counted message makes the result incomplete, w
 numbers are missing, not zero.
 """
 
+import os
 from bisect import bisect_right
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -264,10 +265,27 @@ def _sessions(project_root, run_id):
     for session_id in bindings.recorded_sessions(project_root, run_id):
         found[session_id] = _Session(session_id, RECORDED, transcripts.session_files(session_id))
     for path in runsessions.sessions_naming_run(project_root, run_id):
-        session = found.setdefault(path.stem, _Session(path.stem, FOUND_IN_TRANSCRIPT, []))
-        if path not in session.files:
-            session.files.append(path)
+        found.setdefault(path.stem, _Session(path.stem, FOUND_IN_TRANSCRIPT, [])).files.append(path)
+    for session in found.values():
+        session.files = _distinct_files(session.files)
     return sorted(found.values(), key=lambda session: session.id)
+
+
+def _distinct_files(paths):
+    """`paths` without a second path to a file already listed (another letter case of a directory on a
+    case-insensitive file system, a symlinked directory): such a file would be read twice. A file that cannot be
+    examined stays, and is told apart by its path."""
+    seen, distinct = set(), []
+    for path in paths:
+        try:
+            info = os.stat(path)
+            identity = (info.st_dev, info.st_ino)
+        except OSError:
+            identity = path
+        if identity not in seen:
+            seen.add(identity)
+            distinct.append(path)
+    return distinct
 
 
 def _sources(sessions):
