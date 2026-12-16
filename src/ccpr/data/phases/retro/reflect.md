@@ -68,7 +68,8 @@ directly, without asking the human about each instinct.
 3. Apply each request instinct that step 2 leaves to apply, one at a time,
    as its own commit:
    - Read the target file first. One or two lines, dated
-     (`YYYY-MM-DD`), saying what to do and why.
+     (`YYYY-MM-DD`), saying what to do and why. Before you write the line,
+     replace each secret value and each piece of personal data in it by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind.
    - `MEMORY.md`: put the line under a `## Instincts` heading. No file yet:
      create it with that heading. A file with a stack block
      (`<!-- ccpr:stack:begin -->` to `<!-- ccpr:stack:end -->`, see

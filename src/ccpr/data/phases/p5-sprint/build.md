@@ -159,14 +159,20 @@ the item would be picked again in the same state.
      whole step and report it (the branch is merged but the item is still
      `resolved`: `close-stories` names it). Then `git -C <project root> worktree remove --force <worktree>`
      (build output may be left in it) and `git -C <sprint worktree> branch -d item/<id>`.
-   - Not accepted: `ccpr item reject <id> "<reason>"` (back to
+   - Not accepted: before you word the reason, replace each secret value and
+     each piece of personal data in the findings and test results it carries
+     by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind.
+     Then `ccpr item reject <id> "<reason>"` (back to
      `in-progress`, the reason goes to `## Acceptance Log`), have
      `senior-developer` fix, review again (step 5), run the tests (step 6),
      resolve, and ask `qa-tester` again. Keep a separate rejection counter,
      at most 3 rejections; the review-round counter is not reset by a
      rejection, so the rounds of step 5 still add up to 3 for the item. Over a
      limit: ask with what is still failing (step 8).
-8. Ask instead of guessing, at any point: `ccpr item ask <id> "<question>"`.
+8. Ask instead of guessing, at any point. Before you word the question, replace
+   each secret value and each piece of personal data in the test results and
+   findings it carries by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind.
+   Then `ccpr item ask <id> "<question>"`.
    The item goes back to `open` with the question in its ticket; the branch
    and the worktree stay for the next sprint. Stop with this item, record it
    (step 9) and go on. Ask when a decision is not in the ticket, an
@@ -180,7 +186,7 @@ the item would be picked again in the same state.
    criterion, and the result of the last full test run (or "not run"). In
    `## Review` add: the review rounds and their findings, the `qa-tester`
    verdict and any rejections (or "not reached"). Create a section the first
-   time it is needed. Before you write these entries, or before you word a question or a rejection reason for the item, replace each secret value and each piece of personal data in the test results, findings and verdicts they carry by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind. Then commit `.ccpr-docs/project/sprint.md` on the base
+   time it is needed. Before you write these entries, replace each secret value and each piece of personal data in the test results, findings and verdicts they carry by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind. Then commit `.ccpr-docs/project/sprint.md` on the base
    branch by explicit path (`git -C <project root> add .ccpr-docs/project/sprint.md`, then
    `git -C <project root> commit -m "docs: sprint record for <id>" -- .ccpr-docs/project/sprint.md`).
    The sprint list and the tracker state files are committed by the engine
