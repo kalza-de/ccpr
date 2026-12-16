@@ -12,7 +12,9 @@ item any state but `open`.
 
 1. Show the human `## Sprint Goal`, `## Proposal` and `## Open Questions`.
    Collect corrections (items dropped, added, re-ordered, another goal) and
-   the answers to the open questions. Record each answer in the item's ticket:
+   the answers to the open questions. Before you write an answer or a
+   correction anywhere, replace each secret value and each piece of personal
+   data in it by its role (for example 'the API token', 'the reporter'). Record each answer in the item's ticket:
    move the question's entry from `## Open Questions` to `## Answered Questions`
    (create it if missing) as `- <date>: <question> -- Answer: <text>`, by
    editing the full body of `ccpr item show <id>` into a file and running

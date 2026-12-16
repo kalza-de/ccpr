@@ -15,7 +15,9 @@ create work items or edit `ccpr.config.yml`.
    and confirm. Update `## Backlog` and `## Order` in plan.md so they match
    what the human confirmed, and `## Setup` so its commands match
    `ccpr config show`: the commands were put into the config by the
-   `test-env/configure` step before this one.
+   `test-env/configure` step before this one. Before you write the
+   corrections, replace each secret value and each piece of personal data in
+   them by its role (for example 'the API token', 'the reporter').
 2. Items, re-entrant: `ccpr runs --json` gives the epic id (the run's
    bound work item). `ccpr item list --json --epic <epic-id>` lists what
    exists; skip every confirmed item whose title already exists there.
@@ -27,8 +29,9 @@ create work items or edit `ccpr.config.yml`.
    child without a milestone (e.g. an existing item attached in P1) needs
    one: ask the human which, then
    `ccpr item set <id> --milestone "<name>"`.
-3. Append `## Plan Decision` to `.ccpr-docs/project/plan.md`: what the human
+3. Before you write `## Plan Decision`, replace each secret value and each piece of personal data in it, the human's words and the pasted output included, by its role (for example 'the API token', 'the reporter'); this is the only change to the pasted output.
+   Append `## Plan Decision` to `.ccpr-docs/project/plan.md`: what the human
    changed against the proposals (in their words), the verbatim output of
    `ccpr item list --epic <epic-id>` and of `ccpr config show`, each in a
-   fenced block, except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind), so a reviewer without Bash can check them. Keep
+   fenced block, so a reviewer without Bash can check them. Keep
    `## Open Questions` (add it with "none" if empty).

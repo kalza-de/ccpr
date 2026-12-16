@@ -31,7 +31,9 @@ states of the tracker are the source of truth for the gate. `done` is set by
    (`ready`, `in-progress`, `resolved`: say why it was not finished).
 3. The human may reopen a `done` item that is not right:
    `ccpr item set <id> --state open` (it then counts as not done) and say why
-   in its ticket.
+   in its ticket. Before you write the reason, replace each secret value and
+   each piece of personal data in it by its role (for example 'the API token',
+   'the reporter').
 4. For every item that is not `done`, check whether its work already landed:
    `git -C <sprint worktree> branch --merged` lists `item/<id>` if it is reachable from the sprint
    branch, but a fresh
@@ -47,10 +49,11 @@ states of the tracker are the source of truth for the gate. `done` is set by
    backlog: `ccpr item set <id> --clear-sprint`. Keep its state and its
    questions: the next sprint plan reads them. A parked item's branch
    `item/<id>` and its worktree stay as they are.
-6. Append `## Sprint Decision` to `.ccpr-docs/project/sprint.md`: what was done
+6. Before you write the section, replace each secret value and each piece of personal data in it, the human's words and the pasted output included, by its role (for example 'the API token', 'the reporter'); this is the only change to the pasted output.
+   Append `## Sprint Decision` to `.ccpr-docs/project/sprint.md`: what was done
    and what returned to the backlog, with the reason for each, the
    human's changes in their words, and the verbatim output of
-   `ccpr item list --epic <epic-id> --sprint "<name>"` in a fenced block, except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind).
+   `ccpr item list --epic <epic-id> --sprint "<name>"` in a fenced block.
    Returned items no longer carry the sprint, so list them by id. Keep
    `## Open Questions` (add it with "none" if empty).
 7. Commit what the agents learned during the sprint (this step stays interactive): `git status` lists changes

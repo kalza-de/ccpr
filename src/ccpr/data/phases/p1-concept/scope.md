@@ -37,11 +37,12 @@ subagents cannot talk to the human and must not create work items.
 4. If the Starting Point of the discovery lists existing work items, ask
    the human which belong to this epic. Only for those the human names, run
    `ccpr item set <id> --parent <epic-id>`; leave everything else alone.
-5. Append a `## Scope Decision` section to `.ccpr-docs/project/concept.md`. It
+5. Append a `## Scope Decision` section to `.ccpr-docs/project/concept.md`.
+   Before you write the section, replace each secret value and each piece of personal data in it, the human's words and the pasted output included, by its role (for example 'the API token', 'the reporter'); this is the only change to the pasted output. It
    must contain, so a reviewer without Bash or local work-item files can
    check it:
    - the epic id and its milestone by name, and the other milestones;
    - which existing items were attached or left out and why (in the human's
      words);
    - the verbatim output of `ccpr item show <epic-id>` and of
-     `ccpr milestone list`, pasted by you in a fenced block, except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind).
+     `ccpr milestone list`, pasted by you in a fenced block.

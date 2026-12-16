@@ -28,9 +28,10 @@ the human and must not create or change work items.
    <epic-id>, not release-blocking." Also decide with the human about any
    other item still open under the epic (see the manifest): finish it in
    `fix` or move it out the same way.
-4. Append `## QA Decision` to `.ccpr-docs/project/qa.md`: per finding its bug id
+4. Before you write the section, replace each secret value and each piece of personal data in it, the human's words and the pasted output included, by its role (for example 'the API token', 'the reporter'); this is the only change to the pasted output.
+   Append `## QA Decision` to `.ccpr-docs/project/qa.md`: per finding its bug id
    and whether it is blocking, with the reason and the human's changes in
    their words, and the verbatim output of
-   `ccpr item list --epic <epic-id>` in a fenced block, except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind). Moved items no
+   `ccpr item list --epic <epic-id>` in a fenced block. Moved items no
    longer carry the epic, so list them by id. Keep `## Open Questions`
    (add it with "none" if empty).
