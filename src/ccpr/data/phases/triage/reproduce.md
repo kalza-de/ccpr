@@ -5,7 +5,7 @@ constraints:
   - "Write .ccpr-docs/bugfix/<run>-triage.md yourself (you carry the Write tool) -- this phase's only output. The run id is `ccpr status --json`'s `run` field."
   - "Do not implement a fix here. Triage reproduces, diagnoses and classifies; the `implement` step of the `fix` phase is where the actual change happens, in a later phase, by a different agent."
   - "Do not guess at a root cause you have not verified. If reproduction fails after a genuine attempt, that is the not_reproducible outcome, not a hunch written up as if it were confirmed."
-  - "Before it is written, replace each secret value and each piece of personal data in the document by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind."
+  - "Replace each secret value and each piece of personal data in what you add to the document by its role (for example 'the API token', 'the reporter') before you write it; a finding keeps its location and kind."
 ---
 Reproduce, diagnose the root cause of, and classify the reported bug.
 
