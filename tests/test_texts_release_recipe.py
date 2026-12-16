@@ -315,9 +315,9 @@ TEXT_CLAIMS = {
     "recipe-says-what-each-phase-does": (
         RECIPE,
         "Four phases: `release-prepare` checks the milestone is done and gets release notes and a checklist ready, "
-        "`release-deploy` deploys and smoke-tests, `release-close` writes the monitoring notes and marks the "
-        "milestone released, and `retro` closes the run out (the shipped library phase, see "
-        "the manifest of the `retro` phase).",
+        "`release-deploy` deploys and smoke-tests, `release-close` writes the monitoring notes, marks the "
+        "milestone released and removes the files of closed runs, and `retro` closes the run out (the shipped "
+        "library phase, see the manifest of the `retro` phase).",
     ),
     "recipe-takes-the-finished-milestone-to-its-users": (
         RECIPE,
@@ -684,7 +684,7 @@ TEXT_CLAIMS = {
     # -- release-close
     "close-records-monitoring-and-marks-the-milestone": (
         C_MANIFEST,
-        "Records how the release is watched and marks the milestone released.",
+        "Records how the release is watched, marks the milestone released and removes the files of closed runs.",
     ),
     "monitoring-intro-names-the-document-and-the-run-id-source": (
         "phases/release-close/monitoring.md",
@@ -767,7 +767,11 @@ def test_release_steps_run_in_the_order_and_by_the_agent_the_texts_name(release)
         ("deploy-production", "devops"),
         ("second-opinion", "qa-tester"),
     ]
-    assert steps["release-close"] == [("monitoring", "devops"), ("mark-released", "orchestrator")]
+    assert steps["release-close"] == [
+        ("monitoring", "devops"),
+        ("mark-released", "orchestrator"),
+        ("cleanup", "orchestrator"),
+    ]
 
 
 def _exit(release, phase):

@@ -12,6 +12,7 @@ outputs:
 steps:
   - monitoring
   - mark-released
+  - cleanup
 exit:
   - type: artifact
     path: .ccpr-docs/releases/{run}-close.md
@@ -23,7 +24,7 @@ exit:
 ---
 # Release close phase
 
-Records how the release is watched and marks the milestone released.
+Records how the release is watched, marks the milestone released and removes the files of closed runs.
 
 ## Who does what
 
@@ -32,6 +33,13 @@ Records how the release is watched and marks the milestone released.
 - `mark-released` (the orchestrator, in the main session, never a subagent)
   runs `ccpr milestone release <name>`. With a tracker whose `milestone_mode`
   is `human` the human marks the version released in the tracker instead.
+- `cleanup` (the orchestrator, in the main session, never a subagent) runs
+  `ccpr cleanup --remove` without asking and tells the human what it removed and
+  what stays. It removes the files of closed runs and closed inbox entries in one
+  commit of its own, after the tag and the milestone are final. The commit is
+  local; ccpr never pushes it. This run's own files stay until the next cleanup.
+  A failed cleanup is reported and does not block the gate: the release is
+  already out.
 
 ## The gate
 

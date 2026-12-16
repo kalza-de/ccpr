@@ -20,8 +20,9 @@ runs of `software-project` and `bugfix`; this recipe takes the finished
 milestone to the people who use it. Four phases: `release-prepare` checks
 the milestone is done and gets release notes and a checklist ready,
 `release-deploy` deploys and smoke-tests, `release-close` writes the
-monitoring notes and marks the milestone released, and `retro` closes the
-run out (the shipped library phase, see the manifest of the `retro` phase).
+monitoring notes, marks the milestone released and removes the files of
+closed runs, and `retro` closes the run out (the shipped library phase, see
+the manifest of the `retro` phase).
 
 ## When to use it
 
@@ -77,3 +78,15 @@ never by what it is.
 `release-close` runs `ccpr milestone release <name>` in the main session. With
 a tracker whose `milestone_mode` is `human`, you mark the version released in
 the tracker yourself; `ccpr milestone release` refuses there and says so.
+
+## Removing the files of closed runs
+
+The last step of `release-close`, `cleanup`, runs `ccpr cleanup --remove` in
+the main session without asking you. It removes the files of closed runs
+(review, retro, triage, test environment and release reports, and the run
+files) and of closed inbox entries in one commit of its own, and tells you
+what went and what stayed. Git keeps every removed file; `git revert` of that
+commit brings them back. The commit comes after the tag and is local: ccpr
+never pushes, so you push it with the other release commits. Release notes stay.
+This run's own files stay until the next cleanup. If the command fails, nothing
+was removed; the step reports it and the run closes anyway.

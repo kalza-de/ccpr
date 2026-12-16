@@ -6,7 +6,8 @@ a milestone `v1`.
 import json
 
 from _bugfix_recipe_test_helpers import current_phase, make_real_project, write_sections
-from _cli_engine_test_helpers import run_ccpr, run_step_done
+from _cleanup_test_helpers import entry_path, entry_text, run_file_text, run_path, write
+from _cli_engine_test_helpers import commit_all, run_ccpr, run_step_done
 
 NOTES_SECTIONS = ["Changes", "Upgrade Notes", "Known Issues"]
 PREPARE_SECTIONS = ["Config and Secrets", "Data Changes", "Rollback Plan", "Version Tag and CI", "Security Check"]
@@ -87,7 +88,7 @@ def _walk_deploy(project_root, run_id):
 
 def _close_documents(project_root, run_id):
     write_sections(project_root, f".ccpr-docs/releases/{run_id}-close.md", CLOSE_SECTIONS)
-    for step in ("monitoring", "mark-released"):
+    for step in ("monitoring", "mark-released", "cleanup"):
         assert run_step_done(project_root, step).returncode == 0
 
 
@@ -309,3 +310,69 @@ def test_release_recipe_walks_start_to_close_via_the_cli(tmp_path):
     assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
     milestones = json.loads(run_ccpr(project_root, "milestone", "list", "--json").stdout)
     assert [(m["name"], m["released"]) for m in milestones] == [("v1", True)]
+
+
+def _add_closed_run_files(project_root, run_id="change-aaaa"):
+    older = {
+        run_path(run_id): run_file_text(run_id, "closed"),
+        f".ccpr-docs/reviews/{run_id}-review.md": "an older review\n",
+        entry_path("0123456789abcdef"): entry_text("0123456789abcdef", "rejected"),
+    }
+    for rel, text in older.items():
+        write(project_root, rel, text)
+    commit_all(project_root, "an older closed run")
+    return list(older)
+
+
+def test_release_cleanup_step_removes_the_files_of_an_older_closed_run_and_the_close_gate_and_dod_pass_after_it(
+    tmp_path,
+):
+    project_root = make_real_project(tmp_path)
+    older_files = _add_closed_run_files(project_root)
+    run_id, open_item = _start_release(project_root)
+    _walk_prepare(project_root, run_id, open_item)
+    _walk_deploy(project_root, run_id)
+    write_sections(project_root, f".ccpr-docs/releases/{run_id}-close.md", CLOSE_SECTIONS)
+    for step in ("monitoring", "mark-released"):
+        assert run_step_done(project_root, step).returncode == 0
+    _ok(project_root, "milestone", "release", "v1")
+    commit_all(project_root, "release documents")
+
+    cleaned = _ok(project_root, "cleanup", "--remove", "--json")
+    assert run_step_done(project_root, "cleanup").returncode == 0
+
+    report = json.loads(cleaned.stdout)
+    assert report["removed"] is True
+    assert sorted(report["files"]) == sorted(older_files)
+    assert report["open_runs"] == [run_id]
+    for rel in older_files:
+        assert not (project_root / rel).exists()
+    assert (project_root / f".ccpr-state/runs/{run_id}.md").exists()
+    assert (project_root / f".ccpr-docs/releases/{run_id}-close.md").exists()
+    gate = _gate(project_root)
+    assert gate.returncode == 0, gate.stdout
+    assert current_phase(project_root) == "retro"
+
+    write_sections(project_root, f".ccpr-docs/retros/{run_id}-retro-0.md", RETRO_SECTIONS)
+    assert run_step_done(project_root, "reflect").returncode == 0
+    assert _gate(project_root).returncode == 0
+    closing = _gate(project_root)
+    assert (closing.returncode, json.loads(closing.stdout)["verdict"]) == (0, "passed")
+    assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
+
+
+def test_release_cleanup_step_is_the_last_step_of_the_close_phase_and_the_gate_waits_for_it(tmp_path):
+    project_root = make_real_project(tmp_path)
+    run_id, open_item = _start_release(project_root)
+    _walk_prepare(project_root, run_id, open_item)
+    _walk_deploy(project_root, run_id)
+    write_sections(project_root, f".ccpr-docs/releases/{run_id}-close.md", CLOSE_SECTIONS)
+    for step in ("monitoring", "mark-released"):
+        assert run_step_done(project_root, step).returncode == 0
+    _ok(project_root, "milestone", "release", "v1")
+
+    gate = _gate(project_root)
+
+    assert gate.returncode == 1
+    assert "next action is RunSteps" in gate.stderr
+    assert current_phase(project_root) == "release-close"
