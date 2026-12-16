@@ -90,21 +90,25 @@ def _run_events(project_root, run_id):
 def started_run_ids(project_root):
     """The id of every run that has a start commit (`chore(ccpr): <run> start`) in the history of any ref,
     whether or not its run file still exists. A shallow clone knows only the history it has; a repository
-    without commits knows none.
+    without commits knows none, and neither does one whose history git cannot read (a ref to a missing
+    object): no id counts as taken then, so a broken ref never stops `runs start`.
     """
-    output = gitops.run(
-        project_root,
-        [
-            "log",
-            "--all",
-            # pinned against the user's git configuration, like `_run_events`
-            "--fixed-strings",
-            "--no-show-signature",
-            "--encoding=UTF-8",
-            "--grep=chore(ccpr): ",
-            "--format=%s",
-        ],
-    )
+    try:
+        output = gitops.run(
+            project_root,
+            [
+                "log",
+                "--all",
+                # pinned against the user's git configuration, like `_run_events`
+                "--fixed-strings",
+                "--no-show-signature",
+                "--encoding=UTF-8",
+                "--grep=chore(ccpr): ",
+                "--format=%s",
+            ],
+        )
+    except gitops.GitError:
+        return set()
     return {match.group(1) for subject in output.split("\n") if (match := _START_SUBJECT.fullmatch(subject))}
 
 

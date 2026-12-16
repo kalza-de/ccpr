@@ -124,3 +124,37 @@ def test_the_history_is_read_once_however_many_ids_are_drawn(project, tokens, mo
 
     assert state.run == "bugfix-eeee"
     assert len(history_reads) == 1
+
+
+def _break_a_ref(root):
+    (root / ".git" / "refs" / "heads" / "broken").write_text("1" * 40 + "\n", encoding="utf-8")
+    log = subprocess.run(["git", "-C", str(root), "log", "--all"], capture_output=True, text=True)
+    assert log.returncode != 0  # the premise: a ref to a missing object makes `git log --all` fatal
+
+
+def test_start_works_in_a_repository_with_a_broken_ref(project, tokens):
+    _empty_commit(project, "chore(ccpr): bugfix-aaaa start")
+    _break_a_ref(project)
+    tokens("aaaa")
+
+    state = _start(project)
+
+    assert state.run == "bugfix-aaaa"  # no readable history: no id counts as taken
+    assert git(project, "rev-list", "--count", "HEAD").strip() == "3"  # initial, the older start, the new start
+
+
+def test_start_with_a_broken_ref_still_avoids_an_id_whose_run_file_exists(project, tokens):
+    tokens("aaaa", "bbbb")
+    first = _start(project)
+    assert first.run == "bugfix-aaaa"
+    _break_a_ref(project)
+    tokens("aaaa", "bbbb")
+
+    assert _start(project).run == "bugfix-bbbb"
+
+
+def test_started_run_ids_of_a_broken_history_are_none(project):
+    _empty_commit(project, "chore(ccpr): bugfix-aaaa start")
+    _break_a_ref(project)
+
+    assert runtimeline.started_run_ids(project) == set()
