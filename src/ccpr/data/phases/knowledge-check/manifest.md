@@ -24,9 +24,9 @@ Gives every entry of the project's rules, agent memory and `stack.md` a verdict 
 
 | What | Unit |
 |---|---|
-| Rule file, `MEMORY.md`, `stack.md` | a top-level `- ` bullet with its continuation lines, up to the next bullet, blank line or heading |
+| Rule file (also in a subdirectory of `.claude/rules/`), `MEMORY.md`, `stack.md` | a top-level `- ` bullet with its continuation lines, up to the next bullet, blank line or heading |
 | Prose that is not a list | one unit per paragraph; verdict `keep` or `correct` only |
-| A bullet of a managed stack block and its twin under `## Agent Rules` in `stack.md` | one unit, checked as a pair; a difference between the two is a finding |
+| A bullet of a managed stack block and its twin under `## Agent Rules` in `stack.md` | one unit, checked as a pair; a difference between the two, or a bullet without a twin, is recorded on the unit as `drift` with both texts. It is no verdict and leaves the unit's own verdict as it is |
 | `## Stated` in `stack.md`, `.claude/rules/constitution.md` | checked, never changed; only a contradiction is reported |
 
 ## Verdicts
@@ -39,6 +39,8 @@ Gives every entry of the project's rules, agent memory and `stack.md` a verdict 
 | `merge` | the entries (of one file), the merged text, and which condition of each is kept | replaces the entries |
 | `drop` | evidence of one of the three kinds below, covering every condition of the entry | removed |
 
-Evidence a `drop` may use: **repeated by** (the quote and `path:line` of the installed text, a project document or another rule), **fixed since** (the item id or commit, and the code line that proves it), **premise gone** (the file, field or command no longer exists, with the search shown).
+Evidence a `drop` may use: **repeated by** (the quote and `path:line` of a text that reaches the same reader, see below), **fixed since** (the item id or commit, and the code line that proves it), **premise gone** (the file, field or command no longer exists, with the search shown).
+
+A text counts as `repeated by` only if it reaches the same reader as the entry without being looked up. Who loads what: a rule file, every session and subagent; a `MEMORY.md`, its own agent; the baseline rules and the constitution, every subagent; a step document, the agent of that step during the step; the package's orchestrator brief, the orchestrator only. The handbook, an ADR, `stack.md` and any other document are loaded by nobody. So the orchestrator brief does not replace an entry in a subagent's `MEMORY.md`, and a document does not replace a rule: that entry stays, or `correct` shortens it to a pointer to the text if the human accepts it.
 
 Age and an old incident are never evidence. An entry that is only partly covered is a `correct` that shortens it, not a `drop`. Where there is no evidence either way, the entry stays.

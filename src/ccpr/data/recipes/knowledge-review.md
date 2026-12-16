@@ -12,7 +12,7 @@ phases:
 ---
 # Knowledge review recipe
 
-Checks what agents are told: the rules in `.claude/rules/`, the agents' `MEMORY.md` files in `.claude/agent-memory/` and `.ccpr-docs/project/stack.md`. These files mostly grow, and nothing else checks later whether an entry still holds. Three phases: `knowledge-check` gives every entry a verdict with evidence, `knowledge-apply` goes through the changes with the human and commits them, and `retro` closes the run out (the shipped library phase).
+Checks what agents are told: the rules in `.claude/rules/` and its subdirectories, the agents' `MEMORY.md` files in `.claude/agent-memory/` and `.ccpr-docs/project/stack.md`. These files mostly grow, and nothing else checks later whether an entry still holds. Three phases: `knowledge-check` gives every entry a verdict with evidence, `knowledge-apply` goes through the changes with the human and commits them, and `retro` closes the run out (the shipped library phase).
 
 ## When to use it
 

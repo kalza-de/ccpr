@@ -34,7 +34,7 @@ Shows the human the proposed changes, writes the accepted ones and commits them,
 
 ## What it may change
 
-Only what the human accepted, in these files: `.ccpr-docs/project/stack.md` (never its `## Stated` section), the rule files in `.claude/rules/` except the constitution, and the `MEMORY.md` of the agents. After a change to `stack.md`, the managed stack block of each affected agent is rewritten from it. Text outside the block markers of a `MEMORY.md`, including retro instincts, stays as it is except where an accepted change names it. The `unchanged` criterion fails the gate if the constitution, `ccpr.config.yml` or `.ccpr-custom/` changes. The phase does not write to the tracker.
+Only what the human accepted, in these files: `.ccpr-docs/project/stack.md` (never its `## Stated` section), the rule files in `.claude/rules/` and its subdirectories except the constitution, and the `MEMORY.md` of the agents. The managed stack block of an agent is rewritten from `stack.md` only as its own numbered proposal that the human accepted. Text outside the block markers of a `MEMORY.md`, including retro instincts, stays as it is except where an accepted change names it. The `unchanged` criterion fails the gate if the constitution, `ccpr.config.yml` or `.ccpr-custom/` changes. The phase does not write to the tracker.
 
 ## What is accepted
 
