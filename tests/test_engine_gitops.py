@@ -551,3 +551,73 @@ def test_sprint_branch_turns_a_tab_in_the_sprint_name_into_a_hyphen():
 
 def test_sprint_branch_turns_a_run_of_several_spaces_into_one_hyphen():
     assert gitops.sprint_branch("APP  Sprint   3") == "sprint/APP-Sprint-3"
+
+
+# ---------------------------------------------------------------------------
+# a backslash is a file name character: `a\b.md` is not `a/b.md`
+# ---------------------------------------------------------------------------
+
+
+def _repo_with_backslash_and_slash_files(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "a").mkdir()
+    (repo / "a\\b.md").write_text("backslash\n")
+    (repo / "a" / "b.md").write_text("slash\n")
+    _git(repo, "add", "--", "a\\b.md", "a/b.md")
+    _git(repo, "commit", "-q", "-m", "both")
+    return repo
+
+
+def test_uncommitted_paths_sees_an_edit_of_a_name_with_a_backslash(tmp_path):
+    repo = _repo_with_backslash_and_slash_files(tmp_path)
+    (repo / "a\\b.md").write_text("edited\n")
+
+    assert gitops.uncommitted_paths(repo, ["a\\b.md"]) == ["a\\b.md"]
+
+
+def test_uncommitted_paths_of_a_name_with_a_backslash_ignores_an_edit_of_its_look_alike(tmp_path):
+    repo = _repo_with_backslash_and_slash_files(tmp_path)
+    (repo / "a" / "b.md").write_text("edited\n")
+
+    assert gitops.uncommitted_paths(repo, ["a\\b.md"]) == []
+
+
+def _committed_files(repo):
+    return set(_git(repo, "show", "--name-only", "--format=", "HEAD").split("\n")) - {""}
+
+
+def test_commit_paths_commits_the_name_with_a_backslash_and_not_its_look_alike(tmp_path):
+    repo = _repo_with_backslash_and_slash_files(tmp_path)
+    (repo / "a\\b.md").write_text("edited backslash\n")
+    (repo / "a" / "b.md").write_text("edited slash\n")
+
+    gitops.commit_paths(repo, ["a\\b.md"], "chore(ccpr): test")
+
+    assert _committed_files(repo) == {'"a\\\\b.md"'}
+    assert _git(repo, "status", "--porcelain").strip() == "M a/b.md"
+
+
+def test_commit_changes_commits_the_name_with_a_backslash_and_not_its_look_alike(tmp_path):
+    repo = _repo_with_backslash_and_slash_files(tmp_path)
+    (repo / "a\\b.md").write_text("edited backslash\n")
+    (repo / "a" / "b.md").write_text("edited slash\n")
+
+    changed = gitops.commit_changes(repo, ["a\\b.md"], "chore(ccpr): test")
+
+    assert changed == ["a\\b.md"]
+    assert _committed_files(repo) == {'"a\\\\b.md"'}
+    assert _git(repo, "status", "--porcelain").strip() == "M a/b.md"
+
+
+def test_show_head_content_of_a_name_with_a_backslash_is_that_files_content(tmp_path):
+    repo = _repo_with_backslash_and_slash_files(tmp_path)
+
+    assert gitops.show_head_content(repo, "a\\b.md") == "backslash\n"
+
+
+def test_last_commit_subject_of_a_name_with_a_backslash_is_that_files_subject(tmp_path):
+    repo = _repo_with_backslash_and_slash_files(tmp_path)
+    (repo / "a" / "b.md").write_text("edited slash\n")
+    _git(repo, "commit", "-q", "-am", "touch the slash file only")
+
+    assert gitops.last_commit_subject(repo, "a\\b.md") == "both"

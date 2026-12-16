@@ -270,3 +270,13 @@ def test_the_counted_state_file_suffixes_cover_the_rejected_reason_file_name_inb
     reason_file_name = f"bad.md{inbox.REASON_SUFFIX}"
 
     assert reason_file_name.endswith(gitops.STATE_FILE_SUFFIXES)
+
+
+def test_a_state_file_with_a_backslash_in_its_name_is_judged_under_that_name(project):
+    (project / ".gitignore").write_text(".ccpr-state/*.md\n")
+    _write(project, ".ccpr-state/a\\b.md")
+
+    with pytest.raises(gitops.StateIgnoredError) as excinfo:
+        gitops.commit_changes(project, [".ccpr-state/a\\b.md"], "chore(ccpr): add")
+
+    assert str(excinfo.value) == _message(".ccpr-state/a\\b.md", ".gitignore", 1, ".ccpr-state/*.md")

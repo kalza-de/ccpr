@@ -434,3 +434,18 @@ def test_assume_unchanged_files_are_not_grouped(project, capsys):
     out = capsys.readouterr().out
     assert f"  .ccpr-docs/reviews/change-aaaa-review-0.md: {cleanup.ASSUME_UNCHANGED_REASON}" in out
     assert f"  .ccpr-docs/reviews/change-aaaa-review-1.md: {cleanup.ASSUME_UNCHANGED_REASON}" in out
+
+
+def test_a_report_with_a_backslash_goes_and_the_edited_file_it_looks_like_stays(project, capsys):
+    write(project, ".ccpr-docs/reviews/change-aaaa-x\\y.md", "backslash report\n")
+    write(project, ".ccpr-docs/reviews/change-aaaa-x/y.md", "in a subdirectory\n")
+    commit_all(project, "two look-alikes")
+    (project / ".ccpr-docs" / "reviews" / "change-aaaa-x" / "y.md").write_text("edited\n", encoding="utf-8")
+
+    code = _cleanup(project, "--remove")
+
+    assert code == 0
+    assert not (project / ".ccpr-docs" / "reviews" / "change-aaaa-x\\y.md").exists()
+    assert ".ccpr-docs/reviews/change-aaaa-x\\y.md" not in head_files(project)
+    assert ".ccpr-docs/reviews/change-aaaa-x/y.md" in head_files(project)
+    assert (project / ".ccpr-docs" / "reviews" / "change-aaaa-x" / "y.md").read_text(encoding="utf-8") == "edited\n"

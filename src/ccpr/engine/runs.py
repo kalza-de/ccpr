@@ -156,7 +156,7 @@ def _verify_runs_dir(project_root, *, create=False):
 
 
 def _relative_to_project(path, project_root):
-    return str(Path(path).relative_to(Path(project_root))).replace("\\", "/")
+    return str(Path(path).relative_to(Path(project_root)))
 
 
 _EITHER_OF_THE_TWO_VERSION_FIELDS = ("ccpr_version", "ccpr_ref")

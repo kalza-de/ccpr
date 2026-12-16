@@ -384,3 +384,36 @@ def test_a_failed_commit_of_files_already_gone_restores_nothing_and_stays_the_co
     assert not isinstance(raised.value, gitops.GitCleanupError)
     assert "hook said no" in str(raised.value)
     assert "checkout" not in calls
+
+
+def _backslash_and_slash_files(repo):
+    """Tracked `a\\b.md` (one name with a backslash) beside tracked `a/b.md` (a file in a directory)."""
+    _write(repo, "a\\b.md", "backslash\n")
+    _write(repo, "a/b.md", "slash\n")
+    commit_all(repo, "both")
+
+
+def test_a_name_with_a_backslash_is_removed_and_the_file_it_looks_like_keeps_its_edit(repo):
+    _backslash_and_slash_files(repo)
+    (repo / "a" / "b.md").write_text("slash edited\n", encoding="utf-8")
+
+    gitops.commit_removals(repo, ["a\\b.md"], "chore(ccpr): cleanup")
+
+    assert not (repo / "a\\b.md").exists()
+    assert "a\\b.md" not in _head_files(repo)
+    assert "a/b.md" in _head_files(repo)
+    assert git(repo, "show", "HEAD:a/b.md") == "slash\n"
+    assert (repo / "a" / "b.md").read_text(encoding="utf-8") == "slash edited\n"
+
+
+def test_a_failed_commit_puts_back_the_backslash_name_and_leaves_the_edit_of_its_look_alike(repo):
+    _backslash_and_slash_files(repo)
+    (repo / "a" / "b.md").write_text("slash edited\n", encoding="utf-8")
+    _failing_hook(repo)
+
+    with pytest.raises(gitops.GitError):
+        gitops.commit_removals(repo, ["a\\b.md"], "chore(ccpr): cleanup")
+
+    assert (repo / "a\\b.md").read_text(encoding="utf-8") == "backslash\n"
+    assert (repo / "a" / "b.md").read_text(encoding="utf-8") == "slash edited\n"
+    assert git(repo, "status", "--porcelain").strip() == "M a/b.md"

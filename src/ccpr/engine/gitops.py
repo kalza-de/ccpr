@@ -617,7 +617,7 @@ def commit_paths(repo_root, paths, message):
     their state, the index goes back to `HEAD`.
     """
     ensure_git_idle(repo_root)
-    rels = [str(p).replace("\\", "/") for p in paths]
+    rels = [str(p) for p in paths]
     refuse_ignored_state(repo_root, rels)
     _stage_existing(repo_root, rels)
     _commit_only_paths(repo_root, message, rels)
@@ -631,7 +631,7 @@ def uncommitted_paths(repo_root, paths):
     never listed (adding one would stage a gitlink); unmerged (conflicted) paths
     are left out too (staging one would resolve the conflict). `[]` for no paths or outside a git repository.
     """
-    rels = [str(p).replace("\\", "/") for p in paths]
+    rels = [str(p) for p in paths]
     if not rels or not is_git_repo(repo_root):
         return []  # no paths must not mean "the whole repository": git status lists everything without a pathspec
     prefix = run(repo_root, ["rev-parse", "--show-prefix"])
@@ -667,7 +667,7 @@ def commit_changes(repo_root, paths, message):
     carrying them.
     """
     if is_git_repo(repo_root):
-        refuse_ignored_state(repo_root, [str(p).replace("\\", "/") for p in paths], list_ignored_files=True)
+        refuse_ignored_state(repo_root, [str(p) for p in paths], list_ignored_files=True)
     changed = uncommitted_paths(repo_root, paths)
     if changed:
         try:
@@ -827,7 +827,7 @@ def commit_removals(repo_root, paths, message):
     when the files could not be restored either: they are then deleted on disk but not committed.
     """
     ensure_git_idle(repo_root)
-    rels = [str(p).replace("\\", "/") for p in paths]
+    rels = [str(p) for p in paths]
     root = Path(repo_root)
     deleted = [rel for rel in rels if os.path.lexists(root / rel)]
     head_before = _head_or_none(repo_root)
@@ -904,7 +904,7 @@ def show_head_content(repo_root, path):
     ordinary outcome, so it never raises; `ccpr.engine.integrity` reads it as
     "not committed".
     """
-    rel = str(path).replace("\\", "/")
+    rel = str(path)
     result = run_git(
         ["git", "-C", str(repo_root), "show", f"HEAD:{rel}"],
         capture_output=True,
@@ -923,7 +923,7 @@ def last_commit_subject(repo_root, path):
     relative to its parents, i.e. a hand-resolved conflict; a fast-forward
     keeps the original commit.
     """
-    rel = str(path).replace("\\", "/")
+    rel = str(path)
     result = run_git(
         ["git", "--literal-pathspecs", "-C", str(repo_root), "log", "-1", "--format=%s", "--", rel],
         capture_output=True,
