@@ -5,6 +5,7 @@ constraints:
   - "Write .ccpr-docs/bugfix/<run>-triage.md yourself (you carry the Write tool) -- this phase's only output. The run id is `ccpr status --json`'s `run` field."
   - "Do not implement a fix here. Triage reproduces, diagnoses and classifies; the `implement` step of the `fix` phase is where the actual change happens, in a later phase, by a different agent."
   - "Do not guess at a root cause you have not verified. If reproduction fails after a genuine attempt, that is the not_reproducible outcome, not a hunch written up as if it were confirmed."
+  - "Before it is written, replace each secret value and each piece of personal data in the document by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind."
 ---
 Reproduce, diagnose the root cause of, and classify the reported bug.
 
@@ -61,7 +62,7 @@ Reproduce, diagnose the root cause of, and classify the reported bug.
 Orchestrator, before this step is marked done: when the note's
 Classification is `bug` and its `Open Decisions` section lists at least one decision,
 put every listed decision to the human, whatever the project's `companion_level`
-(`ccpr.config.yml`). Write the answers into the note under a section
+(`ccpr.config.yml`). Before you write the answers into the note, replace each secret value and each piece of personal data in the questions and the answers by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind. Write the answers into the note under a section
 `## Human Decisions` after `## Open Decisions`:
 per decision the question, the human's answer and the date.
 Then mark the step done; `ccpr step done` commits the note with the answers,

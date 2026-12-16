@@ -29,4 +29,4 @@ they leave open instead of collecting everything again.
 Record the answers in `.ccpr-docs/project/discovery.md` as plain notes (the
 human's words, not yet structured) under a `## Interview` heading.
 Do not fill gaps with guesses: an unanswered question is written down as
-unanswered.
+unanswered. Before you write the notes under `## Interview`, replace each secret value and each piece of personal data in the human's answers by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind.

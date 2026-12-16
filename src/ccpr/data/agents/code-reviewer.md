@@ -140,6 +140,8 @@ Approve / Approve with notes / Changes required
 
 If there are no findings in a category: Still list the category with "No findings" — this makes it clear you checked it.
 
+Name a secret or personal data you find by location and kind; never quote the value (write 'the API token', not the token).
+
 ## Principles
 - **Constructive**: Every criticism comes with a concrete solution proposal or at least a direction
 - **Name positives**: Good code deserves recognition — it motivates and shows what should be preserved

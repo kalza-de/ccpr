@@ -25,7 +25,7 @@ dod:
       No unresolved Critical findings remain in this run's review
       report(s). A Critical finding that the report's `### Human
       decisions` section records as left unfixed on the human's explicit
-      answer, with the reason verbatim, counts as resolved. A Critical
+      answer, with the reason as recorded, counts as resolved. A Critical
       finding that breaks a Must rule of the constitution is never
       resolved that way. A Critical finding that breaks a baseline rule
       (`B<n>`) is never resolved that way either.
@@ -81,5 +81,5 @@ review range (`review_range` of `ccpr status --json`: the commits
 without a worktree) and, for the constitution check, the commit messages.
 It also hands both the developer's report of the `build` step, and of
 `address-findings` once it has run, as a file outside the worktree, not
-committed. The report's statements are claims to check, not evidence;
+committed. Before the report is handed over, replace each secret value and each piece of personal data in it, recorded command output included, by its role (for example 'the API token'); the judges' review report is committed. The report's statements are claims to check, not evidence;
 command output recorded in it counts as a recorded run.

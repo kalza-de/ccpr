@@ -28,7 +28,7 @@ Determine the starting situation. Performed by the orchestrator directly.
    each document found with its path and one line on what it covers
    (write "none" if nothing was found), and summarises the existing
    tickets briefly -- title, type, state, one line each; write "none" if
-   there are none.
+   there are none. Before you write the file, replace each secret value and each piece of personal data in everything you put into it, the ticket summary included, by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind.
 
 Hand the findings on to the next steps: `analyse-code` needs to know
 whether there is code, `interview` needs the documents and the ticket

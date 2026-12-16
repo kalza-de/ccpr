@@ -9,6 +9,7 @@ constraints:
   - "Work only in a fresh directory outside the repo (e.g. `mktemp -d`); copy code there if needed. Before finishing, confirm `git status` shows no changes from you. Only findings go into the document."
   - "If a check cannot be run (no network, missing tool, no permission), write `not tested: <why>`. Never report it as confirmed."
   - "Touch only the `## Technical Checks` section of the document."
+  - "Before it is written, replace each secret value and each piece of personal data in the document by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind."
 ---
 Add a `## Technical Checks` section to `.ccpr-docs/project/validation.md`.
 

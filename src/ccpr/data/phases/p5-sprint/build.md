@@ -180,7 +180,7 @@ the item would be picked again in the same state.
    criterion, and the result of the last full test run (or "not run"). In
    `## Review` add: the review rounds and their findings, the `qa-tester`
    verdict and any rejections (or "not reached"). Create a section the first
-   time it is needed. Then commit `.ccpr-docs/project/sprint.md` on the base
+   time it is needed. Before you write these entries, or before you word a question or a rejection reason for the item, replace each secret value and each piece of personal data in the test results, findings and verdicts they carry by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind. Then commit `.ccpr-docs/project/sprint.md` on the base
    branch by explicit path (`git -C <project root> add .ccpr-docs/project/sprint.md`, then
    `git -C <project root> commit -m "docs: sprint record for <id>" -- .ccpr-docs/project/sprint.md`).
    The sprint list and the tracker state files are committed by the engine

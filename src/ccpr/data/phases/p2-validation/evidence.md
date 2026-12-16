@@ -16,7 +16,7 @@ the web.
    Optionally search the web for market data.
 2. Add an `## Evidence` section. Per assumption, list each piece of
    evidence with its source (who said it and when, which document, which
-   URL).
+   URL). Before you write the section, replace each secret value and each piece of personal data in the evidence and its sources by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind.
 3. A claim without a source is an opinion: write it down, labelled as
    `Opinion`. Never turn an opinion into evidence and never invent a source.
 4. If the human has no evidence for an assumption, the `## Evidence`

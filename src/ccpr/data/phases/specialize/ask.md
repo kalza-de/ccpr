@@ -36,7 +36,7 @@ point may also be answered with "don't know": "don't know" is a valid
 answer and is recorded as "don't know", never filled in from a guess. Do not
 ask follow-up questions; the round is over after the answer.
 
-**Writing.** Write the answers as a `## Stated` section of
+**Writing.** Before you write the answers, replace each secret value and each piece of personal data in them by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind. Write the answers as a `## Stated` section of
 `.ccpr-docs/project/stack.md`, with the heading `# Stack` if the file does not
 exist yet. One bullet per point, in the order above, each bullet ends with
 `(stated by the human)`. Example:

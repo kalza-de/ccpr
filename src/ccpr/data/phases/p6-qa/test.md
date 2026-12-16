@@ -12,6 +12,7 @@ constraints:
   - "You cannot change work items (`ccpr item set` is not for your role): do not try. Findings go into the document; the orchestrator creates the items in `triage`."
   - "Do not commit `.ccpr-docs/project/qa.md` and do not set item states: `ccpr step done` commits the document, the orchestrator sets the states in `triage` and `close-fixes`."
   - "Add only your sections; keep the others untouched. Unknowns become `## Open Questions` entries, never invented."
+  - "Before it is written, replace each secret value and each piece of personal data in the document by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind."
 ---
 Automate the cases of `## Test Plan` and run them, one commit per group of
 related cases (Conventional Commits). Run the project's test command

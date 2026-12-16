@@ -13,7 +13,7 @@ orchestrator directly; never decide it yourself.
    Open Questions.
 2. Ask: go or no_go, and why.
 3. Append a `## Decision` section to the document: `go` or `no_go`, plus
-   the human's reason in their own words.
+   the human's reason in their own words. Before you write the section, replace each secret value and each piece of personal data in the reason by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind.
 4. Mark this step done with `ccpr step done decide`.
 5. Once this step is marked done, record the decision with
    `ccpr outcome go` or `ccpr outcome no_go`. The engine refuses an outcome

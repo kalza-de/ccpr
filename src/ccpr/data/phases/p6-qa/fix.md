@@ -12,6 +12,7 @@ constraints:
   - "You cannot change work items (`ccpr item set` is not for your role): do not try. Record each bug's status in `## Fixes`; the orchestrator sets the states."
   - "Do not commit `.ccpr-docs/project/qa.md` and do not set item states: `ccpr step done` commits the document, the orchestrator sets the states in `close-fixes`, after you."
   - "Add only your section; keep the others untouched."
+  - "Before it is written, replace each secret value and each piece of personal data in the document by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind."
 ---
 Fix the release-blocking bugs, one after the other. For each, write a test
 that reproduces the bug first and watch it fail, make it pass, then clean

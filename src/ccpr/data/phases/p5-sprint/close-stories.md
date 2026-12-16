@@ -50,7 +50,7 @@ states of the tracker are the source of truth for the gate. `done` is set by
 6. Append `## Sprint Decision` to `.ccpr-docs/project/sprint.md`: what was done
    and what returned to the backlog, with the reason for each, the
    human's changes in their words, and the verbatim output of
-   `ccpr item list --epic <epic-id> --sprint "<name>"` in a fenced block.
+   `ccpr item list --epic <epic-id> --sprint "<name>"` in a fenced block, except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind).
    Returned items no longer carry the sprint, so list them by id. Keep
    `## Open Questions` (add it with "none" if empty).
 7. Commit what the agents learned during the sprint (this step stays interactive): `git status` lists changes

@@ -93,7 +93,7 @@ directly, without asking the human about each instinct.
 4. Write `.ccpr-docs/retros/<run>-<phase>-<iteration>.md`, the three values
    from `ccpr status --json`. `phase` is the phase that uses this step
    (`p4-planning`, `p5-sprint`, `p6-qa`; `retro` in the standalone
-   use of `bugfix`), not `retro/reflect`. Each phase and iteration
+   use of `bugfix`), not `retro/reflect`. Before you write the report, replace each secret value and each piece of personal data in every section of it, the instinct lines included, by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind. Each phase and iteration
    has its own report, so an earlier one never satisfies this gate:
 
    ```markdown

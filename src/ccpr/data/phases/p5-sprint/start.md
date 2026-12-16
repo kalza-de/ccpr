@@ -49,7 +49,7 @@ item any state but `open`.
    says why.
 6. Append `## Items` to `.ccpr-docs/project/sprint.md`: the verbatim output of
    `ccpr item list --epic <epic-id> --sprint "<name>"` in a fenced block
-   (the epic id is the run's bound work item, see `ccpr runs --json`), so
+   (the epic id is the run's bound work item, see `ccpr runs --json`), except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind), so
    a reviewer without a shell can check it. The sprint list that
    `ccpr sprint start` writes is committed by the engine itself; do not
    commit it by hand. `ccpr step done start` commits `.ccpr-docs/project/sprint.md`.

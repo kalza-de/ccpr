@@ -10,6 +10,7 @@ constraints:
   - "Commit your setup work (Conventional Commits): stage only the files you created or changed, by explicit path (`git add <paths>`, never `git add -A` or `git add .`), check `git status` before committing, and never include `.ccpr-state/`. In a run with a worktree use `git -C <worktree> ...`."
   - "Leave only git-ignored output in the worktree: any other new file makes the definition of done fail at its `landed` check."
   - "Never ask the human to skip the test environment: without a runnable test suite the phase cannot pass."
+  - "Before it is written, replace each secret value and each piece of personal data in the document by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind."
 ---
 Find out whether the project can run its tests, and make it able to when it
 cannot. The run id is `ccpr status --json`'s `run` field.

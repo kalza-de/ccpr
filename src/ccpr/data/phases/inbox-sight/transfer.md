@@ -7,7 +7,7 @@ constraints:
 ---
 Carry out the human's decisions and close each entry. Performed by the
 orchestrator in the main session: subagents do not run
-`ccpr inbox resolve`.
+`ccpr inbox resolve`. Before you write an item body, a rule or a rejection reason, replace each secret value and each piece of personal data in the finding and the human's words by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind.
 
 1. **Work item**: `ccpr item add --type <type> --title "<title>" --priority <priority> [--parent <epic-id>] [--milestone "<name>"] --body-file <file>`
    (the file holds the finding's

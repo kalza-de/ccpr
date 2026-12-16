@@ -128,7 +128,7 @@ No constitution file: only the baseline rules are checked (plain text in the
 ## A Critical finding the human overruled
 
 A Critical finding that the report's `### Human decisions` section records as
-left unfixed on the human's explicit answer, with the reason verbatim, counts
+left unfixed on the human's explicit answer, with the reason as recorded, counts
 as resolved for `exit[1]`; the criterion text does not change. The
 orchestrator hands the fresh judge the whole report, that section included,
 and says so. A Critical finding without such a record that the diff still

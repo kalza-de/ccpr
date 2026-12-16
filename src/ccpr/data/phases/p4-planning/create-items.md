@@ -30,5 +30,5 @@ create work items or edit `ccpr.config.yml`.
 3. Append `## Plan Decision` to `.ccpr-docs/project/plan.md`: what the human
    changed against the proposals (in their words), the verbatim output of
    `ccpr item list --epic <epic-id>` and of `ccpr config show`, each in a
-   fenced block, so a reviewer without Bash can check them. Keep
+   fenced block, except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind), so a reviewer without Bash can check them. Keep
    `## Open Questions` (add it with "none" if empty).

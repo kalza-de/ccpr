@@ -71,7 +71,7 @@ Orchestrator, once the report comes back:
      `Approve` or `Approve with notes`, else `failed`
    followed by the agent's report verbatim (its `### Critical`,
    `### Important`, `### Notes` and `### Verdict` sections satisfy this
-   phase's `exit[0]` `sections` check).
+   phase's `exit[0]` `sections` check), except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind).
 2. File any `Out-of-scope findings` the report lists under
    `.ccpr-state/inbox/incoming/` yourself -- `code-reviewer` never
    writes there directly.
@@ -85,7 +85,7 @@ Orchestrator, once the report comes back:
    unfixed overrules a Critical finding; with no question asked, no answer,
    or the answer to fix it, the finding is fixed in `address-findings` as
    before. When the human answers "leave it unfixed", ask for the reason (free
-   text) before recording it. Record the human's reason verbatim in two places: append it to
+   text) before recording it. Record the human's reason verbatim, except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind), in two places: append it to
    `.ccpr-docs/reviews/<run>-review.md` after the reviewer's report, under a
    `### Human decisions` heading that names the finding, so the review gate's
    judges see it, and put the finding and the reason in the briefing of
@@ -100,7 +100,7 @@ finding in the report: the orchestrator offers it to the human with the same
 question, "fix it" and "leave it unfixed". A Critical finding of this kind
 that breaks a Must rule of the constitution is never offered and is always
 fixed. A Critical finding of this kind that breaks a baseline rule is never offered and is always fixed too. On "leave it unfixed" the orchestrator asks for the reason and appends
-it verbatim under `### Human decisions` in `.ccpr-docs/reviews/<run>-review.md`,
+it verbatim, except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind), under `### Human decisions` in `.ccpr-docs/reviews/<run>-review.md`,
 naming the finding; nobody commits that entry by hand, because `ccpr gate`
 commits the review report, the entry included, before it records the pass of
 the review gate, so an uncommitted report does not block the landing. With no

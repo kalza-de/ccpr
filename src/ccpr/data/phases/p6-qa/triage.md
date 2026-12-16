@@ -31,6 +31,6 @@ the human and must not create or change work items.
 4. Append `## QA Decision` to `.ccpr-docs/project/qa.md`: per finding its bug id
    and whether it is blocking, with the reason and the human's changes in
    their words, and the verbatim output of
-   `ccpr item list --epic <epic-id>` in a fenced block. Moved items no
+   `ccpr item list --epic <epic-id>` in a fenced block, except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind). Moved items no
    longer carry the epic, so list them by id. Keep `## Open Questions`
    (add it with "none" if empty).

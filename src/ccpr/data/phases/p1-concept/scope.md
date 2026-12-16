@@ -44,4 +44,4 @@ subagents cannot talk to the human and must not create work items.
    - which existing items were attached or left out and why (in the human's
      words);
    - the verbatim output of `ccpr item show <epic-id>` and of
-     `ccpr milestone list`, pasted by you in a fenced block.
+     `ccpr milestone list`, pasted by you in a fenced block, except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind).

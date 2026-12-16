@@ -63,7 +63,7 @@ Orchestrator, once the report comes back:
      `Approve` or `Approve with notes`, else `failed`
    followed by the agent's report verbatim (its `### Critical`,
    `### Important`, `### Notes` and `### Verdict` sections satisfy this
-   phase's report-sections check).
+   phase's report-sections check), except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind).
 3. File any `Out-of-scope findings` the report lists under
    `.ccpr-state/inbox/incoming/` yourself -- `code-reviewer` never
    writes there directly (see its Operating Rules).

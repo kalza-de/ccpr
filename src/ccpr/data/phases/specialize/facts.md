@@ -8,6 +8,7 @@ constraints:
   - "No invented rules. `nothing stack-specific for this agent` is a valid result for any agent."
   - "Every fact carries the path it comes from. Read only; the only file you write is .ccpr-docs/project/stack.md."
   - "Keep each agent's draft short: at most 30 lines, so the marked block stays within 40 lines with its markers."
+  - "Before it is written, replace each secret value and each piece of personal data in the document by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind."
 ---
 Write the stack fact sheet and, from it, draft role-specific rules for the
 agents that need them. The orchestrator writes the memory files, not you.

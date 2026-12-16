@@ -20,7 +20,7 @@ yourself.
    A refuted core assumption (see `assumptions`) means stop. Going back to P1 is not possible
    inside this run; the concept is changed in a new run later. Say so.
 4. Append a `## Decision` section: `proceed` or `stop`, plus the human's
-   reason in their own words.
+   reason in their own words. Before you write the `## Verdict` and `## Decision` sections, replace each secret value and each piece of personal data in either section by its role (for example 'the API token', 'the reporter'); a finding keeps its location and kind.
 5. Mark this step done with `ccpr step done verdict`.
 6. Once this step is marked done, record the decision with
    `ccpr outcome proceed` or `ccpr outcome stop`. The engine refuses an

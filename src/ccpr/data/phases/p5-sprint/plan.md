@@ -35,7 +35,7 @@ file of an earlier sprint) and:
   Add the ids you leave out on purpose and why.
 - `## Open Questions`: every proposed or left-out item that still has
   entries under `## Open Questions` in its ticket (not `## Answered Questions`), with the question
-  verbatim, so the human can answer them before the sprint starts; an item
+  verbatim, except that each secret value and each piece of personal data is replaced by its role first (a finding keeps its location and kind), so the human can answer them before the sprint starts; an item
   with an unanswered question cannot be set `ready`. Plus your own
   `Open question:` lines.
 

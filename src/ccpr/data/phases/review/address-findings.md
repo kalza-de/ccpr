@@ -4,7 +4,7 @@ agent: senior-developer
 constraints:
   - "Read .ccpr-docs/reviews/<run>-review.md first. If its ### Critical and ### Important sections both read 'No findings', this step is a documented no-op -- say so and stop, do not invent work to justify the step."
   - "Fix only what the report actually flagged. Disagree with an Important finding? Say so and explain why instead of silently skipping it. Your own disagreement with a Critical finding does not leave it unfixed."
-  - "A Critical finding is left unfixed only when the briefing of this step carries the human's recorded answer to leave that finding unfixed, with the reason verbatim. State each such finding and the reason in the step result. A Critical finding that breaks a Must rule of the constitution is always fixed, whatever the briefing carries. A Critical finding that breaks a baseline rule (`B<n>`) is always fixed, whatever the briefing carries."
+  - "A Critical finding is left unfixed only when the briefing of this step carries the human's recorded answer to leave that finding unfixed, with the reason as recorded. State each such finding and the reason in the step result. A Critical finding that breaks a Must rule of the constitution is always fixed, whatever the briefing carries. A Critical finding that breaks a baseline rule (`B<n>`) is always fixed, whatever the briefing carries."
   - "TDD for every code change: a failing test first wherever the finding is testable, then the minimal change."
   - "One commit per finding addressed (Conventional Commits: fix: ... or refactor: ..., naming the finding). Reference this run's work item in the commit body if one is set (`ccpr runs --json`'s work_item field for this run id)."
 ---
@@ -33,8 +33,8 @@ main checkout tests the code without this run's changes.
       recorded answer in b.
    b. A Critical finding is left unfixed only if the briefing of this step
       carries the human's recorded answer to leave that very finding
-      unfixed, with the reason verbatim. Then put the finding, the words
-      "left unfixed on the human's decision" and the reason verbatim into
+      unfixed, with the reason as recorded. Then put the finding, the words
+      "left unfixed on the human's decision" and the reason as recorded into
       this step's result (there is no commit for it) and go on to the next
       finding. Without that answer for it in the briefing, the Critical is
       fixed like any other finding below. A Critical finding that breaks a
