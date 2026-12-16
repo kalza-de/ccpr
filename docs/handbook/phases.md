@@ -28,7 +28,7 @@ Phases in `src/ccpr/data/phases/*/manifest.md`, usable by any recipe:
   - It writes `.ccpr-docs/retros/<run>-<phase>-<iteration>.md`, whose sections are
     the phase's exit check, and shows the human a short list of what was
     written.
-  - Used by `bugfix`, `change`, `inbox-triage`, `backlog-review` and `release` and, as the shared step
+  - Used by `bugfix`, `change`, `inbox-triage`, `backlog-review`, `knowledge-review` and `release` and, as the shared step
     `retro/reflect`, by `p4-planning`, `p5-sprint` and `p6-qa`.
 
 ## Authoring recipes

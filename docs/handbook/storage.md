@@ -40,7 +40,7 @@ The layout of the ccpr source tree; the files under `src/ccpr/data/` ship inside
 | --- | --- |
 | `src/ccpr/` | Engine, CLI (`ccpr` and `ccpr hook <name>`), schemas, hook logic, installer (PyYAML is a declared dependency) |
 | `src/ccpr/data/agents/*.md` | The 15 shipped subagent definitions. `ccpr init` copies them into the project. |
-| `src/ccpr/data/recipes/*.md` | Shipped recipes: `tutor`, `bugfix`, `change`, `inbox-triage`, `backlog-review`, `project-setup`, `release`, `software-project` |
+| `src/ccpr/data/recipes/*.md` | Shipped recipes: `tutor`, `bugfix`, `change`, `inbox-triage`, `backlog-review`, `knowledge-review`, `project-setup`, `release`, `software-project` |
 | `src/ccpr/data/phases/<id>/` | Reusable phases (`manifest.md` plus one file per step) |
 | `src/ccpr/data/regulatory/` | Regulatory packs named under `regulatory:` in `ccpr.config.yml`: `gdpr` and `accessibility`. The project's own packs live in `.ccpr-custom/regulatory/` (see below). |
 | `src/ccpr/data/baseline/rules.md` | The baseline rules `B<n>` that every project gets and cannot weaken. The `SubagentStart` hook hands them to every subagent. |
@@ -185,16 +185,17 @@ files of closed runs and closed inbox entries. It makes one commit, so
 | `.ccpr-docs/releases/<run>-release-notes.md` | log, kept | stays |
 | any other file in those directories, or a file with no run file of its own | not written by a closed run ccpr can match | stays, named in the output |
 | other directories under `.ccpr-docs/` | yours | never scanned |
-| `.ccpr-custom/`, `ccpr.config.yml`, `.claude/rules`, `.claude/agent-memory` | kept current | never touched |
+| `.ccpr-custom/`, `ccpr.config.yml` | kept current | never touched |
+| `.claude/rules`, `.claude/agent-memory` | kept current; checked against the code by `knowledge-review` ([guide](recipes/knowledge-review.md)) | never touched |
 | local files under the git dir | local | never touched |
 
 A file that is not committed, or differs from `HEAD`, is never removed, and
 neither is a symlink. A file whose removal is staged but which is still on disk
 (`git rm --cached`) stays too, named with how to go on; a staged removal of a file
-that is gone from the disk is finished by `ccpr cleanup`. Neither is a file git hides from `git status`
-(`assume-unchanged`, `skip-worktree`, or outside a sparse checkout): it stays and
-is named with how to clear the flag, and in a sparse checkout the files inside it
-are still removed. A run file that does not load stays with its reports;
+that is gone from the disk is finished by `ccpr cleanup`. A file git hides from `git status`
+(`assume-unchanged`, `skip-worktree`, or outside a sparse checkout) stays as well: it is
+named with how to clear the flag. In a sparse checkout the files inside it are still
+removed; the ones outside stay. A run file that does not load stays with its reports;
 `ccpr runs abandon` removes such a file ([ending a run](ending-a-run.md)).
 
 **Reading a removed file.** `ccpr cleanup --remove` prints the command, with the

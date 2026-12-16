@@ -36,7 +36,9 @@ quota.
 
 **Visibility through git.** Each applied instinct is its own commit with an
 `Instinct: <short description>` trailer. A wrong instinct is reversed by a
-later commit with `Instinct-Revoked: <short description>`. The list of
+later commit with `Instinct-Revoked: <short description>` (since 16.12.2026 the
+trailer also marks an instinct that `knowledge-review` dropped or merged, so it no
+longer means only "wrong"). The list of
 instincts written by retro is `git log --grep="^Instinct:"`, not a
 maintained file; the retro report
 `docs/retros/{run}-{phase}-{iteration}.md` also lists them. The human can

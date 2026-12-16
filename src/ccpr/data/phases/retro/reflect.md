@@ -79,7 +79,8 @@ directly, without asking the human about each instinct.
      lines or 25 KB (the limits Claude Code loads), do not write it: the
      report lists the instinct under `## Instincts` as not written, with its
      target path, the reason "over 200 lines, needs pruning" and the
-     intended text, and the human is told.
+     intended text, and the human is told that the `knowledge-review` recipe
+     checks and prunes such files.
    - `.claude/rules/<topic>.md`: create it or append the dated line.
    - Stage and commit that file and nothing else, with the trailer
      `Instinct: <short description>`:
@@ -88,8 +89,9 @@ directly, without asking the human about each instinct.
      - for a rule: `git add -- .claude/rules/<topic>.md` and
        `git commit -m "docs: <the rule>" -m "Instinct: <short description>" -- .claude/rules/<topic>.md`
    - Note the short hash of the commit (`git rev-parse --short HEAD`).
-   - An instinct that later turns out wrong is reversed by a commit with
-     `Instinct-Revoked: <short description>` instead; that is a later
+   - An instinct that later turns out wrong, or that the `knowledge-review`
+     recipe drops or merges, is marked by a commit with
+     `Instinct-Revoked: <short description>`; that is a later
      run's business.
 4. Write `.ccpr-docs/retros/<run>-<phase>-<iteration>.md`, the three values
    from `ccpr status --json`. `phase` is the phase that uses this step

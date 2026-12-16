@@ -266,8 +266,8 @@ session the runner checks the checkout and the protected paths.
 
 **Shipped**
 
-- Eight recipes (`tutor`, `bugfix`, `change`, `inbox-triage`, `backlog-review`, `project-setup`,
-  `release`, `software-project` including the autopilot) plus shared phases such as
+- Nine recipes (`tutor`, `bugfix`, `change`, `inbox-triage`, `backlog-review`, `knowledge-review`,
+  `project-setup`, `release`, `software-project` including the autopilot) plus shared phases such as
   `holistic-review` and `retro`; see the
   [recipe guides](handbook/README.md#recipe-guides).
 - `software-project` runs from discovery through QA. It has no release or

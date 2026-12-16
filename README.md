@@ -105,6 +105,7 @@ Each recipe has a guide that walks through the flow and what you decide when.
 - **`change`**: build one planned story or task test-first: plan, build, review, retro. [Guide](docs/handbook/recipes/change.md).
 - **`bugfix`**: fix one known bug test-first: triage, fix, review, retro. [Guide](docs/handbook/recipes/bugfix.md).
 - **`backlog-review`**: check every open work item against the code and close the clear ones. [Guide](docs/handbook/recipes/backlog-review.md).
+- **`knowledge-review`**: check the rules, agent memory and stack document against the code and prune what no longer holds. [Guide](docs/handbook/recipes/knowledge-review.md).
 - **`inbox-triage`**: work off the findings agents filed in the inbox. [Guide](docs/handbook/recipes/inbox-triage.md).
 - **`tutor`**: explain code or concepts, read-only. [Guide](docs/handbook/recipes/tutor.md).
 
