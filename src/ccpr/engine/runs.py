@@ -269,6 +269,18 @@ def load_run(project_root, run_id):
     return run_state
 
 
+def load_run_or_none(project_root, run_id):
+    """`load_run()`, or `None` when there is no run file for a valid `run_id` (a closed run whose file
+    was removed by `ccpr cleanup`). Raises `RunNotFoundError` for an id that is not a run id, and
+    `RunFileError` for a run file that does not load.
+    """
+    _run_path(project_root, run_id)
+    try:
+        return load_run(project_root, run_id)
+    except RunNotFoundError:
+        return None
+
+
 def _nothing_to_undo():
     """The `undo` of a run id that needed no preparation."""
 

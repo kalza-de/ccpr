@@ -238,13 +238,14 @@ class _Session:
 
 
 def measure_run(project_root, run_id):
-    """The `Measurement` of a run that has ended. Reads the run file, the git history, the session notes and the
-    transcripts, and writes nothing. `MeasureError` for an open run, a run without a start or an end in the
-    history, no transcript at all, or a transcript entry that cannot be counted; a recorded session whose
-    transcript is missing only makes the result incomplete (a warning).
+    """The `Measurement` of a run that has ended. Reads the run file (a run whose file was removed by `ccpr
+    cleanup` is read from the git history alone), the git history, the session notes and the transcripts, and
+    writes nothing. `MeasureError` for an open run, a run without a start or an end in the history, no
+    transcript at all, or a transcript entry that cannot be counted; a recorded session whose transcript is
+    missing only makes the result incomplete (a warning).
     """
-    run_state = runs.load_run(project_root, run_id)
-    if run_state.status == "open":
+    run_state = runs.load_run_or_none(project_root, run_id)
+    if run_state is not None and run_state.status == "open":
         raise MeasureError(f"run {run_id} is still open -- measure it once it is closed or abandoned")
     run_timeline = runtimeline.run_timeline(project_root, run_id)
     sessions = _sessions(project_root, run_id)

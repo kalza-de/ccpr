@@ -132,7 +132,31 @@ def test_an_unknown_run_exits_one(tmp_path, config_dir):
     result = _measure(project_root, "bugfix-0000")
 
     assert result.returncode == 1
-    assert "bugfix-0000" in result.stderr and "Traceback" not in result.stderr
+    assert "no start commit of run bugfix-0000 found in the git history" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_a_run_id_that_is_not_a_run_id_is_refused_before_anything_is_read(tmp_path, config_dir):
+    project_root, _ = _closed_run(tmp_path)
+
+    result = _measure(project_root, "../escape")
+
+    assert result.returncode == 1
+    assert "'../escape' is not a valid run id" in result.stderr and "Traceback" not in result.stderr
+
+
+def test_a_closed_run_whose_files_were_removed_by_cleanup_is_measured_as_before(tmp_path, config_dir):
+    project_root, run_id = _closed_run(tmp_path)
+    _transcript(SESSION, _typical_entries())
+    before = _measure(project_root, run_id, "--json")
+    assert before.returncode == 0, before.stderr
+    assert run_ccpr(project_root, "cleanup", "--remove").returncode == 0
+    assert not (project_root / ".ccpr-state" / "runs" / f"{run_id}.md").exists()
+
+    after = _measure(project_root, run_id, "--json")
+
+    assert after.returncode == 0, after.stderr
+    assert json.loads(after.stdout) == json.loads(before.stdout)
 
 
 def test_an_open_run_is_refused_with_a_clear_message(tmp_path, config_dir):
@@ -371,3 +395,14 @@ def test_the_command_is_listed_in_the_help_of_runs(tmp_path):
     result = run_ccpr(project_root, "runs", "--help")
 
     assert re.search(r"^\s+measure\s+\S", result.stdout, re.MULTILINE)
+
+
+def test_a_run_file_that_does_not_load_is_still_an_error_and_not_a_removed_file(tmp_path, config_dir):
+    project_root, run_id = _closed_run(tmp_path)
+    _transcript(SESSION, _typical_entries())
+    (project_root / ".ccpr-state" / "runs" / f"{run_id}.md").write_text("not a run file\n", encoding="utf-8")
+
+    result = _measure(project_root, run_id)
+
+    assert result.returncode == 1
+    assert f"{run_id}.md is invalid" in result.stderr
