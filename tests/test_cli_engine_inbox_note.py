@@ -32,6 +32,7 @@ def _normalise_note_dates(text, started, finished):
             noted = date.fromisoformat(match.group(2))
         except ValueError:
             raise AssertionError(f"note line has no valid YYYY-MM-DD date: {match.group(0)!r}") from None
+        assert match.group(2) == noted.isoformat(), f"note date is not spelled YYYY-MM-DD: {match.group(0)!r}"
         assert started <= noted <= finished, f"note date {noted} outside {started}..{finished}"
         found.append(noted)
         return match.group(1) + _DATE_PLACEHOLDER + match.group(3)
@@ -55,7 +56,7 @@ def test_the_note_date_check_accepts_the_start_date_and_the_end_date():
     assert _normalise_note_dates(text, _D, _D + _DAY) == "- <DATE>: a\n- <DATE>: b\n"
 
 
-@pytest.mark.parametrize("noted", [_D - _DAY, _D + 2 * _DAY, "2026-13-45", "tomorrow"])
+@pytest.mark.parametrize("noted", [_D - _DAY, _D + 2 * _DAY, "2026-13-45", "tomorrow", "20260615", "2026-W25-1"])
 def test_the_note_date_check_fails_for_a_date_outside_the_range_or_malformed(noted):
     with pytest.raises(AssertionError):
         _normalise_note_dates(f"- {noted}: a\n", _D, _D + _DAY)
