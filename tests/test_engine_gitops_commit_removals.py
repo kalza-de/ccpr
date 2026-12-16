@@ -207,3 +207,180 @@ def test_a_failed_commit_restores_only_the_literal_names(repo):
 
     assert (repo / "star*.md").exists()
     assert (repo / "star-x.md").read_text(encoding="utf-8") == "edited\n"
+
+
+def _fail_restore(monkeypatch, *, also=()):
+    """Every `git checkout` (the restore) fails, and each git command named in `also`."""
+    real = gitops.run_nul
+
+    def wrapper(repo_root, args, **kwargs):
+        if args[0] == "checkout" or args[0] in also:
+            raise gitops.GitError(
+                "git failed: fatal: Unable to create index.lock", stderr="fatal: Unable to create index.lock"
+            )
+        return real(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(gitops, "run_nul", wrapper)
+
+
+def _many_files(repo, count=50):
+    names = [f"d/{i}.md" for i in range(count)]
+    for name in names:
+        _write(repo, name, f"content {name}\n")
+    commit_all(repo, "files")
+    return names
+
+
+def test_a_failed_restore_says_the_files_are_deleted_but_not_committed(repo, monkeypatch):
+    names = _many_files(repo)
+    _failing_hook(repo)
+    _fail_restore(monkeypatch)
+
+    with pytest.raises(gitops.GitCleanupError) as raised:
+        gitops.commit_removals(repo, names, "chore(ccpr): cleanup")
+
+    message = str(raised.value)
+    assert "hook said no" in message
+    assert "deleted on disk but not committed" in message
+    assert "nothing was removed" not in message
+    assert "`git checkout -- d`" in message
+    assert "`ccpr cleanup --remove`" in message
+    assert "d/7.md" not in message
+    assert isinstance(raised.value.__cause__, gitops.GitError)
+    assert "hook said no" in raised.value.__cause__.stderr
+    assert not (repo / "d" / "7.md").exists()
+
+
+def test_a_failed_restore_names_each_touched_directory_once_and_quotes_it(repo, monkeypatch):
+    _write(repo, "a b/one.md")
+    _write(repo, "a b/two.md")
+    _write(repo, "top.md")
+    commit_all(repo, "files")
+    _failing_hook(repo)
+    _fail_restore(monkeypatch)
+
+    with pytest.raises(gitops.GitCleanupError) as raised:
+        gitops.commit_removals(repo, ["a b/one.md", "a b/two.md", "top.md"], "chore(ccpr): cleanup")
+
+    assert "`git checkout -- 'a b' top.md`" in str(raised.value)
+
+
+def test_a_failed_restore_does_not_name_a_directory_with_an_edit_of_the_user(repo, monkeypatch):
+    names = _many_files(repo)
+    _write(repo, "d/user.md", "committed\n")
+    commit_all(repo, "user file")
+    (repo / "d" / "user.md").write_text("my own edit\n", encoding="utf-8")
+    _failing_hook(repo)
+    _fail_restore(monkeypatch)
+
+    with pytest.raises(gitops.GitCleanupError) as raised:
+        gitops.commit_removals(repo, names, "chore(ccpr): cleanup")
+
+    message = str(raised.value)
+    assert "git checkout" not in message
+    assert "`ccpr cleanup --remove` again, which finishes the removal" in message
+    assert (repo / "d" / "user.md").read_text(encoding="utf-8") == "my own edit\n"
+
+
+def test_a_failed_restore_does_not_name_a_directory_with_a_hidden_edit(repo, monkeypatch):
+    names = _many_files(repo)
+    _write(repo, "d/user.md", "committed\n")
+    commit_all(repo, "user file")
+    git(repo, "update-index", "--assume-unchanged", "d/user.md")
+    (repo / "d" / "user.md").write_text("my own edit\n", encoding="utf-8")
+    _failing_hook(repo)
+    _fail_restore(monkeypatch)
+
+    with pytest.raises(gitops.GitCleanupError) as raised:
+        gitops.commit_removals(repo, names, "chore(ccpr): cleanup")
+
+    assert "git checkout" not in str(raised.value)
+
+
+def test_a_failed_restore_names_no_checkout_when_git_cannot_say_what_is_changed(repo, monkeypatch):
+    names = _many_files(repo)
+    _failing_hook(repo)
+    _fail_restore(monkeypatch, also=("status",))
+
+    with pytest.raises(gitops.GitCleanupError) as raised:
+        gitops.commit_removals(repo, names, "chore(ccpr): cleanup")
+
+    assert "git checkout" not in str(raised.value)
+    assert "`ccpr cleanup --remove` again" in str(raised.value)
+
+
+def test_an_interrupt_after_the_commit_succeeded_leaves_the_commit_and_restores_nothing(repo, monkeypatch, capsys):
+    _write(repo, "gone.md")
+    commit_all(repo, "gone")
+    before = git(repo, "rev-parse", "HEAD")
+    real = gitops.run_nul
+
+    def interrupted_after_commit(repo_root, args, **kwargs):
+        result = real(repo_root, args, **kwargs)
+        if args[0] == "commit":
+            raise KeyboardInterrupt
+        return result
+
+    monkeypatch.setattr(gitops, "run_nul", interrupted_after_commit)
+
+    with pytest.raises(KeyboardInterrupt):
+        gitops.commit_removals(repo, ["gone.md"], "chore(ccpr): cleanup")
+
+    assert capsys.readouterr().err == ""
+    assert git(repo, "rev-parse", "HEAD") != before
+    assert not (repo / "gone.md").exists()
+    assert git(repo, "status", "--porcelain") == ""
+
+
+def test_an_interrupt_with_a_failed_restore_stays_the_interrupt_and_names_the_way_on(repo, monkeypatch, capsys):
+    _write(repo, "gone.md")
+    commit_all(repo, "gone")
+    real = gitops.run_nul
+
+    def interrupt_then_fail_checkout(repo_root, args, **kwargs):
+        if args[0] == "commit":
+            raise KeyboardInterrupt
+        return (
+            real(repo_root, args, **kwargs)
+            if args[0] != "checkout"
+            else (_ for _ in ()).throw(gitops.GitError("git failed", stderr="fatal: Unable to create index.lock"))
+        )
+
+    monkeypatch.setattr(gitops, "run_nul", interrupt_then_fail_checkout)
+
+    with pytest.raises(KeyboardInterrupt):
+        gitops.commit_removals(repo, ["gone.md"], "chore(ccpr): cleanup")
+
+    err = capsys.readouterr().err
+    assert "the commit failed (KeyboardInterrupt)" in err
+    assert "deleted on disk but not committed" in err
+    assert "`git checkout -- gone.md`" in err
+
+
+def test_a_failed_commit_in_a_repository_without_a_commit_yet_still_restores(tmp_path):
+    root = init_repo(tmp_path / "fresh")
+    _write(root, "gone.md")
+    git(root, "add", "gone.md")
+    _failing_hook(root)
+
+    with pytest.raises(gitops.GitError, match="hook said no"):
+        gitops.commit_removals(root, ["gone.md"], "chore(ccpr): cleanup")
+
+    assert (root / "gone.md").exists()
+
+
+def test_a_failed_commit_of_files_already_gone_restores_nothing_and_stays_the_commit_error(repo, monkeypatch):
+    _write(repo, "by-hand.md")
+    commit_all(repo, "file")
+    (repo / "by-hand.md").unlink()
+    _failing_hook(repo)
+    calls = []
+    real = gitops.run_nul
+    monkeypatch.setattr(gitops, "run_nul", lambda root, args, **kw: calls.append(args[0]) or real(root, args, **kw))
+
+    with pytest.raises(gitops.GitError) as raised:
+        gitops.commit_removals(repo, ["by-hand.md"], "chore(ccpr): cleanup")
+
+    assert not isinstance(raised.value, gitops.GitCleanupError)
+    assert "hook said no" in str(raised.value)
+    assert "checkout" not in calls

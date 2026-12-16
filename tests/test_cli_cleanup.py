@@ -22,6 +22,7 @@ from _cleanup_test_helpers import (
 from _cli_engine_test_helpers import make_project, run_ccpr
 from _engine_test_helpers import commit_all, git, init_repo
 from ccpr import cli
+from ccpr.engine import gitops
 
 FP1, FP2, FP3 = "0123456789abcdef", "123456789abcdef0", "23456789abcdef01"
 REVIEW = ".ccpr-docs/reviews/change-aaaa-review.md"
@@ -202,6 +203,30 @@ def test_failing_hook_restores_every_file_and_says_nothing_was_removed(project, 
     assert git(project, "rev-parse", "HEAD") == head
     assert git(project, "status", "--porcelain") == ""
     assert (project / REVIEW).exists()
+
+
+def test_a_failing_hook_and_a_failing_restore_say_the_files_are_deleted_but_not_committed(project, capsys, monkeypatch):
+    hook = project / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\necho hook said no >&2\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+    real = gitops.run_nul
+
+    def checkout_fails(repo_root, args, **kwargs):
+        if args[0] == "checkout":
+            raise gitops.GitError("git checkout failed", stderr="fatal: Unable to create index.lock")
+        return real(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(gitops, "run_nul", checkout_fails)
+
+    code = _cleanup(project, "--remove")
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert err.startswith("ccpr cleanup: error: the commit failed (hook said no)")
+    assert "deleted on disk but not committed" in err
+    assert "nothing was removed" not in err
+    assert "`ccpr cleanup --remove` again" in err
+    assert not (project / REVIEW).exists()
 
 
 def test_the_last_lines_name_the_commit_and_the_command_that_reads_a_removed_file(project, capsys):

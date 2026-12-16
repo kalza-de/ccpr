@@ -103,9 +103,12 @@ def plan(project_root):
 
 def remove(project_root, plan_):
     """Delete the files of `plan_` and commit them in one commit; returns the commit's SHA.
-    Raises `CleanupError` (nothing was removed) when the commit fails."""
+    Raises `CleanupError` (nothing was removed) when the commit fails, and lets a `GitCleanupError`
+    through: the files could not be put back, so its message names the way on."""
     try:
         gitops.commit_removals(project_root, plan_.removable, _message(plan_))
+    except gitops.GitCleanupError:
+        raise
     except gitops.GitError as exc:
         reason = gitops.first_stderr_line(exc.stderr or str(exc))
         raise CleanupError(f"{reason} -- nothing was removed", stderr=exc.stderr) from exc

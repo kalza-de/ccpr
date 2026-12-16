@@ -19,6 +19,7 @@ import contextlib
 import fnmatch
 import os
 import posixpath
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -819,14 +820,17 @@ def commit_removals(repo_root, paths, message):
     stdin, not the argument list. Anything else the caller has staged or modified stays as it
     is. A path already gone from the disk or the index is part of the commit too.
 
-    If the commit fails or is interrupted, the files this call deleted are restored from the
-    index; a file that was already missing stays missing, and the index is left as it was.
-    Raises `GitError` (carrying git's stderr) for a failed commit.
+    If the commit fails or is interrupted before it was made (`HEAD` did not move), the files this
+    call deleted are restored from the index; a file that was already missing stays missing, and
+    the index is left as it was. After an interrupt that came when the commit stood, nothing is
+    restored. Raises `GitError` (carrying git's stderr) for a failed commit, and `GitCleanupError`
+    when the files could not be restored either: they are then deleted on disk but not committed.
     """
     ensure_git_idle(repo_root)
     rels = [str(p).replace("\\", "/") for p in paths]
     root = Path(repo_root)
     deleted = [rel for rel in rels if os.path.lexists(root / rel)]
+    head_before = _head_or_none(repo_root)
     try:
         for rel in deleted:
             (root / rel).unlink()
@@ -836,15 +840,61 @@ def commit_removals(repo_root, paths, message):
             names=rels,
             literal=True,
         )
-    except BaseException:  # incl. an interrupt: this call's deletions must not stay
-        if deleted:
-            run_nul(
-                repo_root,
-                ["checkout", "--pathspec-from-file=-", "--pathspec-file-nul"],
-                names=deleted,
-                literal=True,
-            )
+    except BaseException as exc:  # incl. an interrupt: this call's deletions must not stay
+        if deleted and _head_or_none(repo_root) == head_before:
+            _restore_deleted(repo_root, deleted, exc)
         raise
+
+
+def _head_or_none(repo_root):
+    try:
+        return rev_parse_head(repo_root)
+    except GitError:
+        return None
+
+
+def _restore_deleted(repo_root, deleted, cause):
+    """Put the files back from the index. When that fails, raise `GitCleanupError` (an interrupt stays
+    the interrupt: it prints the same hint and returns)."""
+    try:
+        run_nul(repo_root, ["checkout", "--pathspec-from-file=-", "--pathspec-file-nul"], names=deleted, literal=True)
+    except GitError as restore_error:
+        reason = first_stderr_line(getattr(cause, "stderr", None) or str(cause)) or type(cause).__name__
+        way_on = _way_on_after_unrestored_removal(repo_root, deleted)
+        text = (
+            f"the commit failed ({reason}) and the files could not be put back -- "
+            f"they are deleted on disk but not committed; {way_on}"
+        )
+        if isinstance(cause, Exception):
+            raise GitCleanupError(text, stderr=restore_error.stderr) from cause
+        print(sanitize_for_terminal(f"ccpr: interrupted, {text}"), file=sys.stderr)
+
+
+def _way_on_after_unrestored_removal(repo_root, deleted):
+    again = "`ccpr cleanup --remove` again, which finishes the removal"
+    targets = list(dict.fromkeys(rel.rpartition("/")[0] or rel for rel in deleted))
+    if _changes_beyond(repo_root, targets, set(deleted)) is not False:
+        return f"the human runs {again}"
+    command = f"git checkout -- {' '.join(shlex.quote(target) for target in targets)}"
+    return f"the human runs `{command}` (in Claude Code: `! {command}`) to get them back, or {again}"
+
+
+def _changes_beyond(repo_root, directories, deleted):
+    """Whether a tracked file under `directories` other than `deleted` differs from the index, or any
+    file there is hidden from `git status` (assume-unchanged, skip-worktree): a checkout of the
+    directories would reach it. `None` when git cannot say."""
+    try:
+        status = run_nul(
+            repo_root,
+            ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=no", "--", *directories],
+            literal=True,
+        )
+        listing = run_nul(repo_root, ["ls-files", "-v", "-z", "--", *directories], literal=True)
+    except GitError:
+        return None
+    edited = any(entry[3:] not in deleted and entry[1] != " " for entry in status)
+    hidden = any(entry[0] != "H" for entry in listing)
+    return edited or hidden
 
 
 def show_head_content(repo_root, path):
