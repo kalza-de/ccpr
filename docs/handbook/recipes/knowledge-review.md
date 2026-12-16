@@ -80,11 +80,11 @@ For about 350 entries (this repository: 164 rule entries, 93 in `MEMORY.md` file
 
 ### Restoring one entry
 
-To bring back one dropped or changed entry, copy its text before from `## Changes` of the report back into the file and commit it. To undo a whole file, `git revert` its commit. After `ccpr cleanup` removed the report of the closed run, read it with the command in [storage](../storage.md#what-stays-current-what-is-a-log-what-can-go).
+To bring back one dropped or changed entry, take its original text from `git show <commit>^:'<file>'` (the commit is named in `## Changes` of the report; the text before in the report may have a replaced value, such as a name), put it back into the file and commit it. To undo a whole file, `git revert` its commit. After `ccpr cleanup` removed the report of the closed run, read it with the command in [storage](../storage.md#what-stays-current-what-is-a-log-what-can-go).
 
 ## Pitfalls
 
 - **Other open runs.** A run with a worktree does not see the commits made here until `ccpr runs land` is run in it. `propose` names those runs.
 - **The scratch files live outside the project.** If they are gone, for example in a new session, `propose` stops and tells you. Do not guess: end the run with `ccpr runs abandon <run> --reason <why>` and start it again.
-- **A file you changed meanwhile is skipped.** `apply` writes a file only if it has no uncommitted change and still holds the text you were shown.
+- **A file you changed meanwhile is skipped.** `apply` writes a file only if it has no uncommitted change and still has the content `check` read; if it changed, `apply` compares entry by entry and skips an entry whose text changed or had a name or secret replaced.
 - **The report carries no address, hostname, port, token or login.** `apply` checks it before it is committed.
