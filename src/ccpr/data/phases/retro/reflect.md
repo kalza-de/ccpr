@@ -25,7 +25,7 @@ directly, without asking the human about each instinct.
    agent got wrong more than once. What the human had to correct is
    the strongest evidence there is.
 2. Pick 0-3 instincts that generalize beyond this run and are not already
-   written down. Give each a level by what the mistake it prevents costs:
+   written down, and not an entry that a knowledge-review of this run dropped or merged. Give each a level by what the mistake it prevents costs:
    - request: the mistake is cheap. Prose that an agent heeds: a rule or
      agent memory.
    - check: the mistake is visible and repairable. A deterministic check at

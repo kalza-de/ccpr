@@ -24,7 +24,7 @@ Gives every entry of the project's rules, agent memory and `stack.md` a verdict 
 
 | What | Unit |
 |---|---|
-| Rule file (also in a subdirectory of `.claude/rules/`), `MEMORY.md`, `stack.md` | a top-level `- ` bullet with its continuation lines, up to the next bullet, blank line or heading |
+| Rule file (also in a subdirectory of `.claude/rules/`), `MEMORY.md`, `stack.md` | a top-level `- ` bullet with its continuation lines, up to the next bullet of the same level, blank line or heading; a nested bullet belongs to its top-level bullet. YAML frontmatter of a rule file is no unit and is never changed |
 | Prose that is not a list | one unit per paragraph; verdict `keep` or `correct` only |
 | A bullet of a managed stack block and its twin under `## Agent Rules` in `stack.md` | one unit, checked as a pair; a difference between the two, or a bullet without a twin, is recorded on the unit as `drift` with both texts. It is no verdict and leaves the unit's own verdict as it is |
 | `## Stated` in `stack.md`, `.claude/rules/constitution.md` | checked, never changed; only a contradiction is reported |
