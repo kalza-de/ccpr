@@ -813,6 +813,43 @@ def _commit_only_paths(repo_root, message, paths):
         raise
 
 
+def commit_removals(repo_root, paths, message):
+    """Delete the files at `paths` (relative to `repo_root`, taken literally) and commit exactly
+    those deletions in one commit with `message`, however many there are: the paths and the
+    message go through stdin and arguments of fixed size, not a list of paths. Anything else
+    the caller has staged or modified stays as it is. A path already gone from the disk or
+    the index is part of the commit too.
+
+    If the commit fails or is interrupted, the paths are unstaged and the files this call
+    deleted are restored from `HEAD`; a file that was already missing stays missing. Raises
+    `GitError` (carrying git's stderr) for a failed commit.
+    """
+    ensure_git_idle(repo_root)
+    rels = [str(p).replace("\\", "/") for p in paths]
+    root = Path(repo_root)
+    deleted = [rel for rel in rels if os.path.lexists(root / rel)]
+    try:
+        for rel in deleted:
+            (root / rel).unlink()
+        with _named_index_lock_failure(repo_root):
+            run_nul(
+                repo_root,
+                ["commit", "--only", "-m", message, "--pathspec-from-file=-", "--pathspec-file-nul"],
+                names=rels,
+                literal=True,
+            )
+    except BaseException:  # incl. an interrupt: this call's deletions must not stay
+        run_nul(repo_root, ["reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"], names=rels, literal=True)
+        if deleted:
+            run_nul(
+                repo_root,
+                ["checkout", "--pathspec-from-file=-", "--pathspec-file-nul"],
+                names=deleted,
+                literal=True,
+            )
+        raise
+
+
 def show_head_content(repo_root, path):
     """The content of `path` as committed at `HEAD`, or `None` if it isn't there.
 
