@@ -28,7 +28,7 @@ Three phases: `knowledge-check`, `knowledge-apply` and `retro`.
 | Step | What happens | You |
 | --- | --- | --- |
 | `check` | The orchestrator splits every file into entries and writes them, with the evidence it can collect (item states, whether named paths and commands exist, versions), to files outside the project. One `code-reviewer` per batch, in parallel, gives each entry a verdict with evidence. The orchestrator then verifies every quote and item id itself. | Nothing |
-| `propose` | Shows every change file by file, numbered, with the full text before and after and the evidence. Keeps are only counted. You answer one question per file with changes. | Decide per file |
+| `propose` | Writes every change, numbered, with the full text before and after and the evidence, to a file outside the project and gives you its path. In the conversation it leads with the changes that need thought, then offers the rest as packages with a recommendation. Keeps are only counted. | Decide the few real questions, then the packages |
 | `apply` | Writes the accepted changes, commits each file alone and writes the report. | Read the result |
 | `retro` (own phase) | Reflects on the run and applies 0-3 instincts without asking you. | Read the list at the end |
 
@@ -46,9 +46,19 @@ The `code-reviewer` has no shell and writes no file, by instruction. The orchest
 
 A `drop` may rest only on a text that repeats the entry for the same reader, on a fix since (an item or commit and the code line that proves it), or on a premise that is gone (the file, field or command no longer exists). Age and an old incident are never evidence. An entry that is only partly covered is shortened with `correct`, not dropped. A text that nobody loads, such as a handbook page or an ADR, does not replace a rule, and a text only the orchestrator reads does not replace an entry in a subagent's `MEMORY.md`; such an entry stays, or becomes a short pointer if you accept it.
 
+### What needs thought
+
+A change is asked on its own, with its full text, when it:
+
+- drops an entry of a rule file or a `MEMORY.md`;
+- corrects or merges entries into a text that demands less than they did, because an obligation, prohibition or condition is missing (a changed value, name or pointer does not count; a merge that loses nothing is routine; when `propose` cannot tell, it asks);
+- is a stack block that adds or removes a bullet no proposal explains, is over 40 lines or has no bullet left.
+
+Everything else comes as a package with a recommendation, the counts and one line per number. You can accept a package, decline it, answer `all but` or `only` with numbers of that package (`3, 7-9`), or go through the files one by one at any time. Any other free text is asked again. No answer means no change, and every number gets its own recorded line.
+
 ### The stack blocks
 
-`specialize` writes a managed block at the top of an agent's `MEMORY.md`, a copy of that agent's bullets in `stack.md`. If a block differs from `stack.md`, `propose` shows the difference as its own numbered change: "the block of <agent> is rewritten from `stack.md`", with the full block before and after. The same number follows a change to a bullet of that agent in `stack.md`. A block is rewritten only if you accept its number, and never by hand inside the block. A difference can come from a draft you declined earlier in `specialize`; the proposal says so, and you can leave it.
+`specialize` writes a managed block at the top of an agent's `MEMORY.md`, a copy of that agent's bullets in `stack.md`. If a block differs from `stack.md`, `propose` shows the difference as its own numbered change: "the block of <agent> is rewritten from `stack.md`", with the full block before and after. The same number follows a change to a bullet of that agent in `stack.md`. Blocks are decided last, after all other answers. A block whose text differs from what was shown (you declined a bullet of that agent) is shown again in full and asked again; you can also leave out single bullets to shorten it. A block is rewritten only if you accept its number, and never by hand inside the block. A difference can come from a draft you declined earlier in `specialize`; the proposal says so, and you can leave it.
 
 ## What it changes and what it never changes
 
@@ -64,7 +74,7 @@ A project without some of these files is fine: a missing file is recorded as not
 
 ## Rough cost
 
-For about 350 entries (this repository: 164 rule entries, 93 in `MEMORY.md` files, 98 in `stack.md`) expect about 20 agent starts, one per batch of at most 15 entries. That figure is an estimate from the plan, not a measurement. The number of proposed changes is estimated at 60 to 100, also not measured. One question per file with changes comes on top, at most four per call.
+For about 350 entries (this repository: 164 rule entries, 93 in `MEMORY.md` files, 98 in `stack.md`) expect about 20 agent starts, one per batch of at most 15 entries. That figure is an estimate from the plan. The first real run checked 298 entries with 20 reviewers and proposed 60 changes in 17 files. The questions of `propose` come on top, at most four per call.
 
 ## How it ends
 
@@ -85,6 +95,6 @@ To bring back one dropped or changed entry, take its original text from `git sho
 ## Pitfalls
 
 - **Other open runs.** A run with a worktree does not see the commits made here until `ccpr runs land` is run in it. `propose` names those runs.
-- **The scratch files live outside the project.** If they are gone, for example in a new session, `propose` stops and tells you. Do not guess: end the run with `ccpr runs abandon <run> --reason <why>` and start it again.
+- **The scratch files live outside the project.** If `verdicts.md` is gone, for example in a new session, `propose` stops and tells you; if only the changes file is gone, `propose` writes it again. Do not guess: end the run with `ccpr runs abandon <run> --reason <why>` and start it again.
 - **A file you changed meanwhile is skipped.** `apply` writes a file only if it has no uncommitted change and still has the content `check` read; if it changed, `apply` compares entry by entry and skips an entry whose text changed or had a name or secret replaced.
 - **The report carries no address, hostname, port, token or login.** `apply` checks it before it is committed.

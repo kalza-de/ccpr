@@ -30,7 +30,7 @@ exit:
 ---
 # Knowledge apply phase
 
-Shows the human the proposed changes, writes the accepted ones and commits them, one commit per file. The orchestrator does all of it directly; the phase has no team.
+Shows the human the proposed changes (the full text of every change also goes to a file outside the project), writes the accepted ones and commits them, one commit per file. The orchestrator does all of it directly; the phase has no team.
 
 ## What it may change
 
@@ -38,7 +38,7 @@ Only what the human accepted, in these files: `.ccpr-docs/project/stack.md` (nev
 
 ## What is accepted
 
-A change is accepted only by the human's answer to the question for its file, and only the numbers that answer includes. Nothing selected means no change in that file. Without a human to ask, the phase stops and writes nothing.
+A change is accepted only by a recorded answer of the human to the question for that change, its package or its file, and only the numbers that answer includes. No answer, or nothing selected, means no change. A free-text answer other than `all but` or `only` with numbers is asked again. Without a human to ask, the phase stops and writes nothing.
 
 ## Other open runs
 
