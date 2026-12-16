@@ -95,6 +95,6 @@ To bring back one dropped or changed entry, take its original text from `git sho
 ## Pitfalls
 
 - **Other open runs.** A run with a worktree does not see the commits made here until `ccpr runs land` is run in it. `propose` names those runs.
-- **The scratch files live outside the project.** If `verdicts.md` is gone, for example in a new session, `propose` stops and tells you; if only the changes file is gone, `propose` writes it again. Do not guess: end the run with `ccpr runs abandon <run> --reason <why>` and start it again.
+- **The scratch files live outside the project.** If only the changes file is gone, `propose` writes it again. If `verdicts.md` is gone, for example in a new session, `propose` stops and tells you; do not guess: end the run with `ccpr runs abandon <run> --reason <why>` and start it again.
 - **A file you changed meanwhile is skipped.** `apply` writes a file only if it has no uncommitted change and still has the content `check` read; if it changed, `apply` compares entry by entry and skips an entry whose text changed or had a name or secret replaced.
 - **The report carries no address, hostname, port, token or login.** `apply` checks it before it is committed.
