@@ -36,7 +36,7 @@ from ..schema.workitem import TERMINAL_STATES as _CLOSED_WORK_ITEM_STATES
 from ..schema.workitem import UNSTARTED_STATES as _UNSTARTED_WORK_ITEM_STATES
 from .. import atomic
 from .. import versioning
-from . import bindings, gitops, inbox, integrity, itemflow, readonly, workitems, worktrees
+from . import bindings, gitops, inbox, integrity, itemflow, readonly, runtimeline, workitems, worktrees
 
 RUNS_SUBDIR = Path(".ccpr-state") / "runs"
 _RUNS_STATE_PART = "runs"  # the `parts` argument to ccpr_paths.verify_state_dir()
@@ -300,7 +300,7 @@ def _undo_without_hiding(error, undo):
             print(left, file=sys.stderr)
 
 
-def _create_run_file(runs_dir, recipe_id, build_state, max_attempts=50, *, prepare=None):
+def _create_run_file(runs_dir, recipe_id, build_state, max_attempts=50, *, prepare=None, taken=frozenset()):
     """Pick a free `<recipe-id>-<4 lowercase hex>` run id, build the run state for
     it with `build_state(run_id)` and create its file with the full content in
     one step (`atomic.create_exclusive()`): no empty or partial run file can
@@ -311,11 +311,13 @@ def _create_run_file(runs_dir, recipe_id, build_state, max_attempts=50, *, prepa
     created, and returns an `undo()`; so `build_state` can see what `prepare` made. `undo` is called
     when the state is invalid or the file could not be created (the id was taken meanwhile, or the
     creation raised; the error then stays the one raised).
+
+    An id in `taken` (the run ids the history already knows) is never chosen, even when its file is gone.
     """
     for _ in range(max_attempts):
         run_id = f"{recipe_id}-{secrets.token_hex(2)}"
         path = runs_dir / f"{run_id}.md"
-        if path.exists():
+        if path.exists() or run_id in taken:
             continue
         undo = _nothing_to_undo if prepare is None else prepare(run_id)
         try:
@@ -679,7 +681,11 @@ def start(
         return undo
 
     run_state, path = _create_run_file(
-        runs_dir, recipe_id, build_state, prepare=prepare_worktree if resolved.recipe.worktree else None
+        runs_dir,
+        recipe_id,
+        build_state,
+        prepare=prepare_worktree if resolved.recipe.worktree else None,
+        taken=runtimeline.started_run_ids(project_root),
     )
     run_id = run_state.run
     try:

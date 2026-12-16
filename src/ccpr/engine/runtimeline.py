@@ -19,6 +19,7 @@ NO_PHASE = "(no gate passed)"
 _FIELD_SEPARATOR = "\x00"  # the `%x00` and `%x01` of the log format; `str.strip()` leaves them, it eats \x1e and \x1f
 _RECORD_SEPARATOR = "\x01"
 _PHASE_LINE = re.compile(r"^phase: (\S+)(?: -> (\S+)| \(final\))?$", re.MULTILINE)
+_START_SUBJECT = re.compile(r"chore\(ccpr\): (\S+) start")
 _ENDING_EVENTS = {"close", "abandon"}
 _MILLISECOND = timedelta(milliseconds=1)
 
@@ -84,6 +85,27 @@ def _run_events(project_root, run_id):
         if subject.startswith(prefix):
             events.append(_Event(_to_ms(committed), subject[len(prefix) :], body))
     return sorted(reversed(events), key=lambda event: event.ts_ms)
+
+
+def started_run_ids(project_root):
+    """The id of every run that has a start commit (`chore(ccpr): <run> start`) in the history of any ref,
+    whether or not its run file still exists. A shallow clone knows only the history it has; a repository
+    without commits knows none.
+    """
+    output = gitops.run(
+        project_root,
+        [
+            "log",
+            "--all",
+            # pinned against the user's git configuration, like `_run_events`
+            "--fixed-strings",
+            "--no-show-signature",
+            "--encoding=UTF-8",
+            "--grep=chore(ccpr): ",
+            "--format=%s",
+        ],
+    )
+    return {match.group(1) for subject in output.split("\n") if (match := _START_SUBJECT.fullmatch(subject))}
 
 
 def _to_ms(iso_time):
