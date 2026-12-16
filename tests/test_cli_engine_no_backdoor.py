@@ -75,6 +75,7 @@ def test_documented_engine_subcommands_are_exactly_these():
         "milestone",
         "roadmap",
         "sprint",
+        "cleanup",
     }
 
 

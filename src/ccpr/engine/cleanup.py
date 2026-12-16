@@ -107,7 +107,8 @@ def remove(project_root, plan_):
     try:
         gitops.commit_removals(project_root, plan_.removable, _message(plan_))
     except gitops.GitError as exc:
-        raise CleanupError(str(exc), stderr=exc.stderr) from exc
+        reason = gitops.first_stderr_line(exc.stderr or str(exc))
+        raise CleanupError(f"{reason} -- nothing was removed", stderr=exc.stderr) from exc
     return gitops.rev_parse_head(project_root)
 
 

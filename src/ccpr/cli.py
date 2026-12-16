@@ -12,6 +12,7 @@ from pathlib import Path
 
 from ccpr import __version__
 from ccpr.commands import (
+    cleanup_cmd,
     config_cmd,
     context,
     decide_cmd,
@@ -57,6 +58,7 @@ ENGINE_COMMANDS = {
     "milestone": workitem_cmd.run_milestone,
     "roadmap": roadmap_cmd.run,
     "sprint": sprint_cmd.run,
+    "cleanup": cleanup_cmd.run,
 }
 
 

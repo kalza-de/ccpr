@@ -36,6 +36,7 @@ WRITING_COMMANDS = [
     ("runs", "bind", "ITEM"),
     ("runs", "abandon", "bugfix-abcd", "--reason", "no"),
     ("sprint", "start"),
+    ("cleanup", "--remove"),
     ("inbox", "resolve", "0123456789abcdef", "--reject", "no"),
     ("config", "write", "--answers", "answers.yml"),
     ("config", "credentials", "--answers", "answers.yml"),

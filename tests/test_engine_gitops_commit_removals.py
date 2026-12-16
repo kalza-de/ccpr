@@ -120,6 +120,20 @@ def test_failed_commit_leaves_a_file_deleted_before_the_call_deleted(repo):
     assert git(repo, "status", "--porcelain") == " D by-hand.md\n"
 
 
+def test_failed_commit_keeps_a_deletion_the_user_staged_staged(repo):
+    for name in ("staged.md", "by-call.md"):
+        _write(repo, name)
+    commit_all(repo, "files")
+    git(repo, "rm", "-q", "staged.md")
+    _failing_hook(repo)
+
+    with pytest.raises(gitops.GitError):
+        gitops.commit_removals(repo, ["staged.md", "by-call.md"], "chore(ccpr): cleanup")
+
+    assert git(repo, "status", "--porcelain") == "D  staged.md\n"
+    assert (repo / "by-call.md").exists()
+
+
 def test_failed_commit_keeps_the_staged_change_of_the_user_staged(repo):
     _write(repo, "gone.md")
     commit_all(repo, "gone")
@@ -170,10 +184,26 @@ def test_refuses_while_git_is_busy_and_deletes_nothing(repo):
 
 
 def test_a_file_name_with_special_characters_is_taken_literally(repo):
-    for name in ("a b[1].md", "star*.md", "other.md"):
+    for name in ("a b[1].md", "star*.md", "star-x.md", "a b1.md", "other.md"):
         _write(repo, name)
     commit_all(repo, "files")
+    (repo / "star-x.md").write_text("edited\n", encoding="utf-8")
 
     gitops.commit_removals(repo, ["a b[1].md", "star*.md"], "chore(ccpr): cleanup")
 
-    assert _head_files(repo) == {"keep.txt", "other.md"}
+    assert _head_files(repo) == {"keep.txt", "other.md", "star-x.md", "a b1.md"}
+    assert git(repo, "show", "HEAD:star-x.md") == "x\n"
+
+
+def test_a_failed_commit_restores_only_the_literal_names(repo):
+    for name in ("star*.md", "star-x.md"):
+        _write(repo, name)
+    commit_all(repo, "files")
+    (repo / "star-x.md").write_text("edited\n", encoding="utf-8")
+    _failing_hook(repo)
+
+    with pytest.raises(gitops.GitError):
+        gitops.commit_removals(repo, ["star*.md"], "chore(ccpr): cleanup")
+
+    assert (repo / "star*.md").exists()
+    assert (repo / "star-x.md").read_text(encoding="utf-8") == "edited\n"
