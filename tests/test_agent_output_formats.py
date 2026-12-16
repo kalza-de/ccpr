@@ -31,19 +31,23 @@ def _fenced_block_after(agent_name, anchor):
     return match.group(1) + "\n"
 
 
-def _manifest_artifact_criteria():
+def _manifest_artifact_criteria(team_member=None):
+    """(phase, criterion) pairs; with `team_member`, only of phases that have it in their team."""
     for manifest_path in sorted(PHASES_DIR.glob("*/manifest.md")):
         frontmatter = extract_frontmatter(manifest_path.read_text(encoding="utf-8"))
         data = yaml.safe_load(frontmatter.text)
+        if team_member is not None and team_member not in data.get("team", []):
+            continue
         for criterion in data.get("exit", []):
             if criterion.get("type") == "artifact" and criterion.get("sections"):
                 yield manifest_path.parent.name, criterion
 
 
 def _review_report_criteria():
+    # A phase without `code-reviewer` in its team writes its own report, in its own format.
     return [
         pytest.param(criterion, id=f"{phase}:{criterion.get('path', '')}")
-        for phase, criterion in _manifest_artifact_criteria()
+        for phase, criterion in _manifest_artifact_criteria("code-reviewer")
         if criterion.get("path", "").startswith(".ccpr-docs/reviews/")
     ]
 
