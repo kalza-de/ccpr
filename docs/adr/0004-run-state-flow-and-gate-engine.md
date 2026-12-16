@@ -193,6 +193,8 @@ setter: it takes no field value from the caller, only ever writes `closed`
 (anything that cannot be trusted; HEAD's history keeps it), never goes through
 the run-file read it is the way out of, and records the reason in its commit.
 
+> **Note 2026-12-16 (IC-452), see [storage](../handbook/storage.md#what-stays-current-what-is-a-log-what-can-go):** `ccpr cleanup` removes the files of closed runs from the working tree; git history keeps them.
+
 **The inbox collects; it blocks a gate only where a recipe asks for it.** Agents file out-of-scope
 findings as new files in `.ccpr-state/inbox/incoming/`. `ccpr inbox
 ingest` (the orchestrator runs it; `ccpr inbox` itself only reads)
