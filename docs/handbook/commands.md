@@ -222,7 +222,8 @@ configuration questions (that is the `project-setup` recipe). In order:
 6. Merges ccpr's hook registrations and its permission rules (`deny`, `ask` and `allow`:
    `SendMessage`, run and settings files, `ccpr decide`, `ccpr runs abandon`, `ccpr`) into
    `.claude/settings.json`; nothing else in the file changes. A file that is not
-   a JSON object, or is a symlink, stops `init`.
+   a JSON object, or is a symlink, stops `init`; so does a linked `.claude`, which the paragraph after this list
+   covers.
 7. Removes the entry an older ccpr wrote for the worktrees directory (the sibling directory
    `<project>.worktrees`, as an absolute path) from `permissions.additionalDirectories` in the
    user-local `.claude/settings.local.json`, and says what it removed. Any other entry stays, a missing file
@@ -259,6 +260,12 @@ An existing `ccpr.config.yml` that is not a valid config (not a regular file,
 unreadable, invalid YAML, a schema issue) stops `init` with exit `1` before
 step 3, so nothing is created in the project (a `git init` from step 1 is the
 only possible exception). An absent config is fine.
+
+A `.claude` or `.claude/agents` that is a symlink or not a directory stops `init` the same way, right after step 1
+and before step 2 reads anything: exit `1`, one line `unsafe .claude directory: <path>: <reason>` and the way out
+(replace the link or file by a real directory, run `init` again). Every link is refused, also one into the project
+and a dangling one, because steps 5 to 7 would write, and the self-test of step 8 would read, behind it. Nothing
+is written in or behind the link. A project directory that is itself reached through a symlink works as before.
 
 `init` rolls nothing back: a failure after step 2 leaves what the steps before
 it wrote; a failed commit in step 3 leaves the created directories; an
@@ -572,8 +579,9 @@ unseen. The `project-setup` recipe runs it when you ask for a mode.
 - A missing file is created with just that key. In an existing file every
   other entry stays as it is; an existing `permissions.defaultMode` is
   replaced and the output names the old value.
-- A symlinked file, a file that is not valid JSON or not a JSON object, or
-  `permissions` that is not an object is refused and left as it is.
+- A symlinked file, a symlinked `.claude` (also one into the project), a file that is not valid JSON or not a
+  JSON object, or `permissions` that is not an object is refused and left as it is; nothing is read or written
+  behind the link, and the output names the path.
 - Prints `set permissions.defaultMode <mode> in <path>`, with `(was <old>)`
   after the mode when it replaced a value. The file is written, not
   committed (it is gitignored).
