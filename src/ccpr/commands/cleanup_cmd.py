@@ -85,8 +85,8 @@ def _print_stays(found):
     named = [kept for kept in found.kept if not kept.expected]
     if named:
         print("stays, for a reason:")
-        for kept in named:
-            print(sanitize_for_terminal(f"  {kept.path}: {kept.reason}"))
+        for line in _stay_lines(named):
+            print(sanitize_for_terminal(line))
     expected = len(found.kept) - len(named)
     if expected:
         print(f"{expected} more files stay as expected ({_EXPECTED_STAYS})")
@@ -95,6 +95,24 @@ def _print_stays(found):
             f"{found.rejected_count} files in {cleanup.REJECTED_DIR}/ stay: "
             "findings ccpr could not accept, so nobody decided them"
         )
+
+
+def _stay_lines(named):
+    """One line per file, except files hidden by skip-worktree (a sparse checkout can hide hundreds): one
+    line per directory with the count."""
+    hidden_per_directory = {}
+    lines = []
+    for kept in named:
+        if kept.reason == cleanup.SKIP_WORKTREE_REASON:
+            hidden_per_directory.setdefault(kept.path.rpartition("/")[0], []).append(kept.path)
+        else:
+            lines.append(f"  {kept.path}: {kept.reason}")
+    for directory, files in hidden_per_directory.items():
+        if len(files) == 1:
+            lines.append(f"  {files[0]}: {cleanup.SKIP_WORKTREE_REASON}")
+        else:
+            lines.append(f"  {directory}/: {len(files)} files, {cleanup.SKIP_WORKTREE_REASON}")
+    return lines
 
 
 def read_command(path):

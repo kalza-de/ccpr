@@ -22,7 +22,7 @@ from _cleanup_test_helpers import (
 from _cli_engine_test_helpers import make_project, run_ccpr
 from _engine_test_helpers import commit_all, git, init_repo
 from ccpr import cli
-from ccpr.engine import gitops
+from ccpr.engine import cleanup, gitops
 
 FP1, FP2, FP3 = "0123456789abcdef", "123456789abcdef0", "23456789abcdef01"
 REVIEW = ".ccpr-docs/reviews/change-aaaa-review.md"
@@ -373,3 +373,64 @@ def test_the_other_commands_work_on_a_cleaned_project_and_on_a_fresh_clone_of_it
             assert "Traceback" not in result.stderr
     started = run_ccpr(clone, "runs", "start", "bugfix", "--json")
     assert started.returncode == 0, started.stderr
+
+
+def _sparse_project(project, extra_reports=4):
+    for number in range(extra_reports):
+        write(project, f".ccpr-docs/reviews/change-aaaa-review-{number}.md")
+    commit_all(project, "more reports")
+    git(project, "sparse-checkout", "set", "--cone", ".ccpr-state/runs", ".ccpr-state/inbox/entries")
+
+
+def test_a_sparse_checkout_removes_what_is_inside_and_names_the_rest_per_directory(project, capsys):
+    _sparse_project(project)
+
+    code = _cleanup(project, "--remove")
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "removed 1 run files, 0 report files, 2 inbox entries in commit" in out
+    assert (
+        f"  .ccpr-docs/reviews/: 6 files, {cleanup.SKIP_WORKTREE_REASON}" in out
+    )  # 4 + the review + the open run's report
+    assert "change-aaaa-review-1.md" not in out
+    assert head_files(project) >= {REVIEW, ".ccpr-docs/reviews/change-aaaa-review-3.md"}
+    assert run_path("change-aaaa") not in head_files(project)
+
+
+def test_a_single_hidden_file_is_named_by_its_path(project, capsys):
+    git(project, "update-index", "--skip-worktree", REVIEW)
+
+    _cleanup(project)
+
+    assert f"  {REVIEW}: {cleanup.SKIP_WORKTREE_REASON}" in capsys.readouterr().out
+
+
+def test_json_of_a_sparse_checkout_keeps_every_hidden_path(project, capsys):
+    _sparse_project(project)
+
+    _cleanup(project, "--json")
+
+    kept = {k["path"]: k["reason"] for k in json.loads(capsys.readouterr().out)["kept"]}
+    hidden = [path for path, reason in kept.items() if reason == cleanup.SKIP_WORKTREE_REASON]
+    assert sorted(hidden) == sorted(
+        [
+            REVIEW,
+            ".ccpr-docs/reviews/change-bbbb-review.md",
+            *(f".ccpr-docs/reviews/change-aaaa-review-{n}.md" for n in range(4)),
+        ]
+    )
+
+
+def test_assume_unchanged_files_are_not_grouped(project, capsys):
+    for number in range(2):
+        write(project, f".ccpr-docs/reviews/change-aaaa-review-{number}.md")
+    commit_all(project, "more reports")
+    for name in ("change-aaaa-review-0.md", "change-aaaa-review-1.md"):
+        git(project, "update-index", "--assume-unchanged", f".ccpr-docs/reviews/{name}")
+
+    _cleanup(project)
+
+    out = capsys.readouterr().out
+    assert f"  .ccpr-docs/reviews/change-aaaa-review-0.md: {cleanup.ASSUME_UNCHANGED_REASON}" in out
+    assert f"  .ccpr-docs/reviews/change-aaaa-review-1.md: {cleanup.ASSUME_UNCHANGED_REASON}" in out

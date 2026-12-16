@@ -36,6 +36,16 @@ _SYMLINK_MODE = "120000"
 _GITLINK_MODE = "160000"
 _ENTRY_SUFFIX = ".md"
 _ABANDON_HINT = "`ccpr runs abandon` removes it"
+ASSUME_UNCHANGED_REASON = (
+    "marked assume-unchanged, so git hides edits to it; clear the flag with "
+    "`git update-index --no-assume-unchanged` on it"
+)
+SKIP_WORKTREE_REASON = (
+    "marked skip-worktree (or outside a sparse checkout), so git hides it; clear the flag with "
+    "`git update-index --no-skip-worktree` on it, or `git sparse-checkout disable`"
+)
+_HIDDEN_REASONS = {"h": ASSUME_UNCHANGED_REASON, "S": SKIP_WORKTREE_REASON, "s": SKIP_WORKTREE_REASON}
+_HIDDEN_RUN = "is hidden from `git status`"
 
 REMOVAL_SUBJECT = "chore(ccpr): cleanup closed runs and inbox entries"
 
@@ -84,11 +94,12 @@ def plan(project_root):
         1 for mode, path in tracked if _parent(path) == REJECTED_DIR and path.endswith(_ENTRY_SUFFIX)
     )
     dirty = _dirty(root)
+    hidden = _hidden(root)
     unsafe = _unsafe_directories(root)
     for directory, reason in unsafe.items():
         result.kept.append(Kept(directory, reason))
     scanned = [(mode, path) for mode, path in tracked if _scan_dir(path) not in (None, *unsafe)]
-    context = _Context(root, dirty, unsafe)
+    context = _Context(root, dirty, unsafe, hidden)
     runs = _read_runs(context, scanned, result)
     for mode, path in scanned:
         directory = _scan_dir(path)
@@ -141,6 +152,7 @@ class _Context:
     root: Path
     dirty: dict  # path -> two-letter status code
     unsafe: dict  # directory -> reason
+    hidden: dict  # path -> why `git status` cannot show a change of it (assume-unchanged, skip-worktree)
 
 
 def _parent(path):
@@ -174,6 +186,13 @@ def _dirty(root):
     return {entry[3:]: entry[:2] for entry in entries}
 
 
+def _hidden(root):
+    """Path -> reason, for every tracked file under the scanned directories that git hides from `git status`:
+    one `ls-files -v` for all of them (its tag is lowercase for assume-unchanged, `S` for skip-worktree)."""
+    entries = gitops.run_nul(root, ["ls-files", "-v", "-z", "--", *_SCANNED_DIRS], literal=True)
+    return {entry[2:]: _HIDDEN_REASONS[entry[0]] for entry in entries if entry[0] in _HIDDEN_REASONS}
+
+
 def _unsafe_directories(root):
     unsafe = {}
     for directory in _SCANNED_DIRS:
@@ -191,6 +210,8 @@ def _link_or_changed(context, mode, path):
     """The reason a file stays whatever kind it is (a link, a change not committed), or `None`."""
     if mode in (_SYMLINK_MODE, _GITLINK_MODE):
         return "a symlink or submodule, not touched"
+    if (hidden := context.hidden.get(path)) is not None:
+        return hidden
     code = context.dirty.get(path)
     if code is not None and code not in _REMOVABLE_STATUS:
         return "changed since the last commit; commit or restore it first"
@@ -241,6 +262,8 @@ def _read_runs(context, scanned, result):
         elif state.status == "open":
             blocking[run_id] = "is open"
             open_ids.append(run_id)
+        elif path in context.hidden:
+            blocking[run_id] = _HIDDEN_RUN
         elif _link_or_changed(context, mode, path):
             blocking[run_id] = "has uncommitted changes"
     result.open_runs = sorted(open_ids)

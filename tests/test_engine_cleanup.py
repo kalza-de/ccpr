@@ -370,7 +370,7 @@ def test_several_hundred_runs_cost_a_fixed_number_of_git_calls(tmp_path, monkeyp
     plan = cleanup.plan(root)
 
     assert len(plan.runs) == 300 and len(plan.reports) == 300
-    assert calls == ["ls-tree", "status"]
+    assert calls == ["ls-tree", "status", "ls-files"]
 
 
 def test_remove_commits_the_plan_and_names_runs_and_counts_in_the_body(project):
@@ -486,3 +486,93 @@ def test_an_untracked_file_in_the_runs_directory_counts_only_when_its_name_is_a_
     assert plan.runs == [run_path("change-aaaa")]
     assert kept[".ccpr-docs/reviews/broken-1234-review.md"].reason == "run broken-1234 does not load"
     assert kept[".ccpr-docs/reviews/Not_A_Run-review.md"].reason.startswith("no run file for it")
+
+
+REPORT = ".ccpr-docs/reviews/change-aaaa-review.md"
+
+
+def test_an_edited_assume_unchanged_report_stays_with_its_edit_and_names_the_flag(project):
+    git(project, "update-index", "--assume-unchanged", REPORT)
+    (project / REPORT).write_text("my edit\n", encoding="utf-8")
+
+    plan = cleanup.plan(project)
+    cleanup.remove(project, plan)
+
+    reason = _kept(plan)[REPORT].reason
+    assert "assume-unchanged" in reason and "`git update-index --no-assume-unchanged`" in reason
+    assert REPORT not in plan.removable
+    assert (project / REPORT).read_text(encoding="utf-8") == "my edit\n"
+    assert REPORT in head_files(project)
+
+
+def test_a_skip_worktree_report_stays_and_names_the_flag(project):
+    git(project, "update-index", "--skip-worktree", REPORT)
+
+    plan = cleanup.plan(project)
+
+    reason = _kept(plan)[REPORT].reason
+    assert "skip-worktree" in reason and "`git update-index --no-skip-worktree`" in reason
+    assert "`git sparse-checkout disable`" in reason
+    assert REPORT not in plan.removable
+
+
+@pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+def test_a_flagged_run_file_stays_and_keeps_the_reports_of_its_run(project, flag):
+    git(project, "update-index", flag, run_path("change-aaaa"))
+
+    plan = cleanup.plan(project)
+
+    assert run_path("change-aaaa") not in plan.removable
+    assert REPORT not in plan.removable
+    assert run_path("change-aaaa") in _kept(plan)
+    assert _kept(plan)[REPORT].reason == "run change-aaaa is hidden from `git status`"
+    assert not plan.reports
+
+
+def test_a_flagged_open_run_file_still_reads_as_open(project):
+    git(project, "update-index", "--assume-unchanged", run_path("change-bbbb"))
+
+    plan = cleanup.plan(project)
+
+    assert plan.open_runs == ["change-bbbb"]
+    assert _kept(plan)[run_path("change-bbbb")].expected
+
+
+def test_a_flagged_inbox_entry_stays_and_names_the_flag(project):
+    git(project, "update-index", "--assume-unchanged", entry_path(FP1))
+
+    plan = cleanup.plan(project)
+
+    assert "assume-unchanged" in _kept(plan)[entry_path(FP1)].reason
+    assert entry_path(FP1) not in plan.removable
+
+
+def test_the_files_inside_a_real_sparse_checkout_are_removed_and_the_rest_stays_named(project):
+    git(project, "sparse-checkout", "set", "--cone", ".ccpr-state/runs", ".ccpr-state/inbox/entries")
+    assert not (project / REPORT).exists() and (project / run_path("change-aaaa")).exists()
+
+    plan = cleanup.plan(project)
+    sha = cleanup.remove(project, plan)
+
+    assert run_path("change-aaaa") in plan.runs and entry_path(FP1) in plan.entries
+    assert plan.reports == []
+    assert "skip-worktree" in _kept(plan)[REPORT].reason
+    assert git(project, "rev-parse", "HEAD").strip() == sha
+    assert run_path("change-aaaa") not in head_files(project) and entry_path(FP1) not in head_files(project)
+    assert REPORT in head_files(project)
+
+
+@pytest.mark.parametrize(
+    ("tag", "expected"),
+    [
+        ("h", cleanup.ASSUME_UNCHANGED_REASON),
+        ("S", cleanup.SKIP_WORKTREE_REASON),
+        ("s", cleanup.SKIP_WORKTREE_REASON),  # skip-worktree and assume-unchanged together, as older git prints it
+        ("H", None),
+    ],
+)
+def test_each_tag_of_ls_files_v_has_its_reason(tmp_path, monkeypatch, tag, expected):
+    monkeypatch.setattr(cleanup.gitops, "run_nul", lambda *a, **k: [f"{tag} {REPORT}", "H other.md"])
+
+    assert cleanup._hidden(tmp_path).get(REPORT) == expected
+    assert "other.md" not in cleanup._hidden(tmp_path)
