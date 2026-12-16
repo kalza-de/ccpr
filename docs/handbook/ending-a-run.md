@@ -281,10 +281,19 @@ leaves the run closed and prints the repair (section 2.4).
 ### 3.5 What remains after a run ends
 
 - The run file stays in `.ccpr-state/runs/` with `status: closed`, and in git
-  history. Only a file that abandon had to delete is kept by history alone.
+  history, until [`ccpr cleanup`](commands.md#ccpr-cleanup) removes it with the
+  reports of the run; the release recipe runs it at its end. Git history keeps
+  the removed files: read one with the command in
+  [storage](storage.md#what-stays-current-what-is-a-log-what-can-go). A file that
+  abandon had to delete is kept by history alone. The reports of such a run stay
+  after a cleanup, because no run file matches them: `ccpr cleanup` names them
+  with "no run file for it", and you remove them with `git rm` or leave them.
 - `ccpr runs` does not list closed runs. Writers refuse them. A run id is
-  never reused.
-- `ccpr status --run <id>` still shows a closed run; `ccpr next` refuses it.
+  never drawn again, also after a cleanup removed the run's file: `ccpr runs
+  start` skips every id that has a start commit in the history it has (a shallow
+  clone knows only its own).
+- `ccpr status --run <id>` still shows a closed run (`no run file at <path>`
+  once a cleanup removed it); `ccpr next` refuses it.
 - **To work on the same item again, start a new run.** After a passed
   definition of done the item is `done`, and `ccpr runs start <recipe>
   --work-item <id>` refuses `done` and `wont-do` items. Reopen it first:

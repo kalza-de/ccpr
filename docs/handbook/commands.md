@@ -34,7 +34,7 @@ The session-start hook exports `CCPR_SESSION_ID`; in a plain terminal it is
 not set. `--run` only matters for commands that act on an existing run:
 `status`, `next`, `step done`, `outcome`, `gate`, `gate-manual`, `decide`, `runs bind`
 and `sprint start|worktree|next-item|run`. Everywhere else it is accepted
-and ignored (`runs`, `runs start`, `runs select`, `runs take-over`, `runs measure`, `runs abandon`, `inbox`,
+and ignored (`runs`, `runs start`, `runs select`, `runs take-over`, `runs measure`, `runs abandon`, `cleanup`, `inbox`,
 `item`, `milestone`, `roadmap`, `sprint list`).
 
 ### Subcommands
@@ -136,6 +136,7 @@ request in the agent and step texts, not enforced:
 | `gate`, `step done`, `outcome`, `runs start\|bind\|select\|take-over\|land`, `sprint start`, `sprint worktree`, `inbox ingest\|mark-seen\|note\|resolve` | the orchestrator in the main session | request: subagents only read |
 | `sprint run` | the human, in a terminal | request: never from a Claude Code session |
 | `item add`, `item set`, `item note`, `milestone add`, `milestone release` | main session or a human terminal | request |
+| `cleanup` | main session or a human terminal; no permission prompt, because git keeps what it removes | request |
 | `item ask` | every role | request |
 | `item resolve` | `senior-developer` and the main session | request |
 | `item accept`, `item reject` | main session | request |
@@ -601,7 +602,8 @@ is one), and the text has the line `work item: <id> <title> (<state>)`. A tracke
 problem becomes a one-line notice. A
 `ccpr versions:` line names the installed version, the project's pin and the
 version the run started under (`--json`: `ccpr_versions` with `installed`,
-`expected`, `run`). Works for a closed run via `--run`. Read-only.
+`expected`, `run`). Works for a closed run via `--run`, unless [`ccpr cleanup`](#ccpr-cleanup) removed its
+file (`no run file at <path>`). Read-only.
 
 For a run that builds in a worktree (see [`ccpr runs start`](#ccpr-runs-start)), the text has the line
 `worktree: <path>` after `run base:` and `--json` has `worktree` with that path. Both are left out
@@ -684,7 +686,8 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
 | `--iteration <n>` | With `--at-phase` on a `repeat: per-sprint` phase: the iteration (`0` or more, required there). Elsewhere omit it or give `0`. Needs `--at-phase`. |
 | `--reason <text>` | Why it starts late. Required with `--at-phase`, refused without. |
 
-- Creates the run file, pins `recipe_version`, records the installed ccpr version as
+- Creates the run file under a run id that no start commit in the history of any ref has used, so the id of a run
+  removed by [`ccpr cleanup`](#ccpr-cleanup) is not drawn again (a shallow clone knows only the history it has), pins `recipe_version`, records the installed ccpr version as
   `ccpr_version`,
   records the iteration and run base (the project's `HEAD`) and the content
   tree of the working tree at that moment (what `unchanged` compares
@@ -880,7 +883,9 @@ ccpr runs measure [--project <dir>] [--json] <run-id>
 
 Reports what a closed or abandoned run used, per phase, per agent and in total: input, output, cache-read and
 cache-creation tokens, tool calls, wall time and active time. `<run-id>` is required (`--run` is ignored); an open
-run is refused (exit `1`), because its end is not known. Read-only: it reads the run file, the git history and the Claude
+run is refused (exit `1`), because its end is not known. A run whose file [`ccpr cleanup`](#ccpr-cleanup) removed is measured
+from the git history alone; a run with no start commit in the history (a shallow clone, say) gets
+`no start commit of run <id> found in the git history`. Read-only: it reads the run file, the git history and the Claude
 Code transcripts, writes nothing and commits nothing. It prints numbers, session ids, phase and agent names and file
 paths, never transcript text. `--json` has the same numbers: `run`, `complete`, `window`, `sessions`, `phases`,
 `agents`, `total`, `warnings` and `not_measured`; times are in seconds.
@@ -1261,6 +1266,57 @@ Resolves an open decision (ids look like `decision-1`).
 
 How a run ends and what `abort` leaves behind: [ending a run](ending-a-run.md).
 
+## Cleanup
+
+### `ccpr cleanup`
+
+```
+ccpr cleanup [--remove] [--project <dir>] [--json]
+```
+
+Lists the files of closed runs and closed inbox entries that can go. With
+`--remove` it deletes them in one commit of its own. Git keeps every file:
+`git revert` of the commit brings them back. Without `--remove` nothing is
+written. `--run` is accepted and ignored.
+
+- **Removed** (only when committed and unchanged since `HEAD`): the run file of a
+  closed or abandoned run, its report files (the directories `reviews`, `retros`,
+  `bugfix`, `releases`, `publications` and `test-env` under `.ccpr-docs/`, files
+  named `<run id>-...`), and the inbox entries that are `converted` or `rejected`.
+- **Stays**: everything of an open run, open inbox entries, release notes
+  (`*-release-notes.md`), project documents, work items, milestones, sprints,
+  configuration and every other file. A file that is not committed, differs from
+  `HEAD`, is a symlink or a submodule, a run file that does not load, a report
+  that no run file matches, and any other file in these directories is named with
+  its reason. The files in `.ccpr-state/inbox/rejected/` stay too: they are
+  findings ccpr could not accept, so nobody decided them; the output gives their
+  number. What stays is listed in [storage](storage.md#what-stays-current-what-is-a-log-what-can-go).
+- **Output**: `would remove N run files, N report files, N inbox entries`, or
+  after `--remove` `removed ... in commit <sha>`, or `nothing to remove`; then
+  the files that stay for a reason, a count of the expected stays, the number of
+  files in `inbox/rejected/`, and the open runs with one notice (a run in a
+  worktree may need `ccpr runs land`, and a review of a run without a worktree
+  may have to be repeated). After a removal the last lines give
+  `git revert <sha>` and the command that reads a removed file
+  ([storage](storage.md#what-stays-current-what-is-a-log-what-can-go)).
+- **`--json`** keys: `removed`, `commit`, `counts` (`runs`, `reports`, `entries`),
+  `files`, `kept` (a list of `path`, `reason` and `expected`), `open_runs` and
+  `rejected_files`.
+- **Writes**: one commit, `chore(ccpr): cleanup closed runs and inbox entries`,
+  whose body has the counts and the removed run ids. It commits only the listed
+  paths; anything else you staged stays staged. If the commit fails (a hook, for
+  example), every file is put back, the command exits `1` and says `nothing was
+  removed`. If it is killed after the deletion and before the commit, the next call
+  finishes it.
+- **Exit codes**: `0` for a list, a removal and `nothing to remove`; `1` for an
+  error; `2` for a usage error. It is refused with exit `1` like every writing
+  command while git is busy, also without `--remove`
+  ([writes and the git guard](#writes-commits-and-the-git-guard)).
+- **Who may run it**: agents too. There is no permission prompt: the release
+  recipe's last step runs `ccpr cleanup --remove` without asking and tells you
+  what it removed ([release](recipes/release.md#close)). In a project without that
+  recipe, run it by hand.
+
 ## Sprints
 
 ### `ccpr sprint start`
@@ -1488,7 +1544,7 @@ ccpr inbox [--all] [--json]
 ```
 
 Lists findings and prints `inbox: open=N high=N new=N` (plus a line when files
-wait or are stuck in `incoming/`). `--all` includes resolved entries. `--json`: `counts`,
+wait or are stuck in `incoming/`). `--all` includes resolved entries that [`ccpr cleanup`](#ccpr-cleanup) has not removed. `--json`: `counts`,
 `entries`. Read-only.
 
 An entry with notes is listed with them (see [`ccpr inbox note`](#ccpr-inbox-note)): one indented line per note under the
@@ -1532,7 +1588,8 @@ Turns each `*.md` file in `incoming/` into an entry in one commit
 - Validated first: at most 64 KiB, no symlinks or special files. A faulty file
   moves to `rejected/` with a `.reason` file.
 - Deduplicated by a fingerprint of kind, location and summary; a duplicate raises
-  `occurrences`. A summary over 200 characters is cut with an ellipsis (the full
+  `occurrences`. The check knows only the entries that exist: after
+  [`ccpr cleanup`](#ccpr-cleanup) removed a closed entry, the same finding becomes a new open entry. A summary over 200 characters is cut with an ellipsis (the full
   text stays in the body).
 - Sets `timestamp` to the ingest time (UTC); a `timestamp` in the incoming file is ignored.
 

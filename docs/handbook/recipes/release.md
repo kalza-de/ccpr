@@ -15,7 +15,7 @@ Related pages: [commands](../commands.md) (syntax, who may run what, the
 | --- | --- | --- | --- |
 | `release-prepare` | `tech-writer`, `devops`, `security-master` | a fresh `security-master`; the engine checks the milestone | `.ccpr-docs/releases/<run>-release-notes.md`, `.ccpr-docs/releases/<run>-prepare.md` |
 | `release-deploy` | `devops` (staging), the orchestrator (asks you), `devops` (production), then `qa-tester` | a fresh `qa-tester`, and you | `.ccpr-docs/releases/<run>-deploy.md` |
-| `release-close` | `devops`, then the orchestrator | the engine | `.ccpr-docs/releases/<run>-close.md`, the milestone marked released |
+| `release-close` | `devops`, then the orchestrator | the engine | `.ccpr-docs/releases/<run>-close.md`, the milestone marked released, the files of closed runs removed |
 | `retro` | the orchestrator | none (the report is checked by the engine) | `.ccpr-docs/retros/<run>-retro-0.md`, 0 to 3 instincts |
 
 The definition of done has no criteria: the recipe declares no `dod`, so the
@@ -124,10 +124,34 @@ successful deployment.
    `ccpr milestone release <name>` (a subagent does not run it). With a tracker
    whose `milestone_mode` is `human`, the command refuses and you mark the
    version released in the tracker.
+3. `cleanup`: the orchestrator, in the main session, runs `ccpr cleanup --remove`
+   without asking you and tells you how many files went, in which commit, what
+   stays for a reason and which runs are still open. See
+   [Cleanup after the release](#cleanup-after-the-release).
 
 The gate has the close document with its two sections and
 `workitems: milestone-released`, which fails with `not released yet` until the
 milestone is released. Then `retro` runs like in the other recipes.
+
+### Cleanup after the release
+
+[`ccpr cleanup`](../commands.md#ccpr-cleanup) removes the files of closed runs
+(review, retro, triage, test environment and release reports, and the run
+files) and of closed inbox entries in one commit of its own. It runs after the
+tag and after the milestone is marked released, so the tag holds the full state.
+Release notes stay. The files of the release run itself stay until the next
+cleanup, because the run is still open. The commit is local: ccpr never pushes,
+so you push it with the other release commits. Git keeps every file; how to read
+one and how to undo the cleanup: [storage](../storage.md#what-stays-current-what-is-a-log-what-can-go).
+
+If the command fails, nothing was removed: the step tells you the reason and the
+run closes anyway, because the release is already out. Run `ccpr cleanup`
+again once the cause is fixed.
+
+**A release run started before the upgrade.** A run of `release` that sits in
+`release-close` when you install a ccpr with this step finds one more step,
+`cleanup`, after `mark-released`: the gate waits for it. Run it, or mark it done
+with `ccpr step done cleanup`.
 
 ## Pitfalls
 

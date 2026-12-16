@@ -85,13 +85,17 @@ A resolved entry is final; see [commands](../commands.md#ccpr-inbox-resolve).
    the run.
 
 There is no report for the triage itself. Each decision is recorded in its
-entry: read it back with `ccpr inbox --all --json` (`reference` or `reason`).
+entry: read it back with `ccpr inbox --all --json` (`reference` or `reason`) until
+[`ccpr cleanup`](../commands.md#ccpr-cleanup) removes the closed entry; git keeps it
+([storage](../storage.md#what-stays-current-what-is-a-log-what-can-go)).
 
 ## What it leaves behind
 
 - Every entry resolved, one commit each (files: [storage](../storage.md)),
   plus what the targets above created: work items, instinct commits, rule
-  commits.
+  commits. A resolved entry stays in `entries/` and stops the same finding from
+  being filed again, until `ccpr cleanup` removes it (the release recipe runs
+  it). After that the same finding becomes a new open entry.
 - The retro report under `.ccpr-docs/retros/`. Process changes it finds are only
   proposed there, never applied; you decide. So is a lesson that needs a
   check or a wall instead of prose.

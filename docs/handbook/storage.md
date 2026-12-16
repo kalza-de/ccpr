@@ -1,8 +1,9 @@
 # Where things live
 
 What ccpr keeps where, who writes it, who commits it, and what protects it.
-Read this to answer "can I delete this?", "will my teammate see this?" and
-"why was my write denied?".
+Read this to answer "can I delete this?" (see
+[what stays current, what is a log, what can go](#what-stays-current-what-is-a-log-what-can-go)),
+"will my teammate see this?" and "why was my write denied?".
 
 Terms used here:
 
@@ -119,11 +120,13 @@ nothing under `.ccpr-state/` is edited by hand: repair or delete the file. A del
 stays uncommitted until the next `ccpr inbox ingest`, which commits it in its
 `chore(ccpr): inbox ingest` commit.
 
-A closed run stays in `runs/` with `status: closed`. Commit subjects follow
+A closed run stays in `runs/` with `status: closed` until `ccpr cleanup` removes its file.
+Commit subjects follow
 `chore(ccpr): <run id> <event>` for run files, `chore(ccpr): item <id> add|set`
 for work items (with the `files` provider `ask`, `resolve`, `accept` and
 `reject` also commit as `set`), and similar lines for milestones, sprints and
-inbox changes; `git log` shows them.
+inbox changes; `git log` shows them. `ccpr cleanup` commits as
+`chore(ccpr): cleanup closed runs and inbox entries`.
 
 A run file whose frontmatter differs from `HEAD` (a hand edit, or a file left
 by a killed command) is accepted with a warning; the next writing command
@@ -154,6 +157,81 @@ else you staged stays staged):
   steps) that exist and changed, as `docs(ccpr): <run> <phase> outputs`.
   Missing outputs are skipped; a directory, symlink or ignored path makes the
   pass refuse.
+
+### What stays current, what is a log, what can go
+
+ccpr files fall into three kinds:
+
+- **Kept current**: read and changed while you work. Never removed by ccpr.
+- **A log**: written once, read later to see what happened. Git history keeps
+  every version.
+- **Local**: never committed; see [C. Local only](#c-local-only).
+
+Only [`ccpr cleanup`](commands.md#ccpr-cleanup) removes files, and only the
+files of closed runs and closed inbox entries. It makes one commit, so
+`git revert` brings them back.
+
+| Kind | Class | `ccpr cleanup` |
+| --- | --- | --- |
+| `.ccpr-state/runs/<run>.md`, open | kept current | stays |
+| `.ccpr-state/runs/<run>.md`, closed or abandoned | log | removed |
+| `.ccpr-state/inbox/entries/` open entries | kept current | stays |
+| `.ccpr-state/inbox/entries/` converted or rejected entries | log; they stop the same finding being filed again | removed |
+| `.ccpr-state/inbox/rejected/` (findings ccpr could not accept) | log; nobody decided them | stays, counted in the output |
+| `.ccpr-state/workitems/`, `milestones.yml`, `sprints.yml` | kept current | never touched |
+| `.ccpr-docs/project/` | kept current | never touched |
+| `.ccpr-docs/reviews/`, `retros/`, `bugfix/`, `test-env/`, `publications/` and the release logs (`<run>-prepare.md`, `-deploy.md`, `-close.md`) of a closed run | log | removed |
+| the files of an open run in those directories | kept current | stay |
+| `.ccpr-docs/releases/<run>-release-notes.md` | log, kept | stays |
+| any other file in those directories, or a file with no run file of its own | not written by a closed run ccpr can match | stays, named in the output |
+| other directories under `.ccpr-docs/` | yours | never scanned |
+| `.ccpr-custom/`, `ccpr.config.yml`, `.claude/rules`, `.claude/agent-memory` | kept current | never touched |
+| local files under the git dir | local | never touched |
+
+A file that is not committed, or differs from `HEAD`, is never removed, and
+neither is a symlink. A run file that does not load stays with its reports;
+`ccpr runs abandon` removes such a file ([ending a run](ending-a-run.md)).
+
+**Reading a removed file.** `ccpr cleanup --remove` prints the command, with the
+path of one removed file. For any path:
+
+```
+git show "$(git log -1 --format=%H --diff-filter=D -- <path>)^:<path>"
+```
+
+It finds the commit that deleted the path and prints the file as it was just
+before. The close note of a done work item still names the report's path, so
+this command is how to read it after a cleanup.
+
+**Undoing a cleanup.** Find the commit with `git log --grep='^chore(ccpr): cleanup'`
+and run `git revert <commit>`. A cleanup commit is local until you push it. On a
+detached `HEAD` the commit lands there like any engine commit; after
+`git switch <branch>` the files are back.
+
+**Other open runs.** The cleanup always goes ahead and names the open runs.
+After it, a run in a worktree whose branch lacks the removed release or
+publication logs may fail its `landed` check once; `ccpr runs land` fixes
+that. A run without a worktree that waits for a review may find the review
+stale and have to repeat it, because the cleanup commit changes the checkout.
+An open run whose start predates a change to a protected path that a now removed
+run accepted can fail the `unchanged` check and names the paths; `git revert` of
+the cleanup commit repairs it. Merging a run branch that did not change the
+removed files is clean.
+
+**Other commands.** `ccpr runs` and `ccpr sprint run` read open runs only, and
+`ccpr status --run <id>` of a removed run says `no run file at <path>`.
+[`ccpr runs measure`](commands.md#ccpr-runs-measure) still measures a removed
+run from the git history, if the history has its start. `ccpr inbox --all`
+shows only the entries that stay. The closed entries are what stops an
+identical finding from being filed again: after a cleanup the same finding
+becomes a new open entry. `ccpr runs start` never draws the id of a removed run
+again, because it skips every id that has a start commit in the history of any
+ref; a shallow clone knows only the history it has.
+
+**A report nobody can match.** A report in one of the directories whose run
+file is gone (an earlier abandon deleted it) stays, and `ccpr cleanup` names it
+with "no run file for it". Remove it with `git rm <path>` if you do not need it,
+or leave it: it harms nothing, and git keeps it either way.
 
 ### Written by you, the main session or agents
 
