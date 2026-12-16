@@ -17,7 +17,7 @@ Show the proposed changes and take the human's decisions. Performed by the orche
 7. A change needs thought when it is:
    - (a) a `drop` of an entry of a rule file or a `MEMORY.md`;
    - (b) a `correct` or `merge` whose proposed text demands less than the entry or entries did, because an obligation, prohibition or condition is missing from it. A changed value, name or pointer is not that. A merge that loses nothing is routine. When you cannot tell, it needs thought;
-   - (c) a block that adds or removes a bullet no proposal explains (a `drift` bullet on one side only), is over 40 lines (the two markers count), or has no bullet left.
+   - (c) a block with any `drift` in `verdicts.md`: a bullet on one side only, or two different texts. A `drift` bullet that also has a proposal counts too, because the live bullet is not the text the proposal shows as "before", so the human has not seen the difference through the proposal. Also a block over 40 lines (the two markers count), or with no bullet left.
 
    Every other change is routine.
 8. Lead with the number of changes and files, the path of `changes.md`, and that the human can ask at any time to go through all changes file by file. Then each change that needs thought: number, file, verdict, full text before and after, evidence, and the condition it meets in plain words. Then two packages, `Routine changes (n)` and `Stack blocks (m)`: the counts per file and kind, one line per number (number, file, verdict, first words of the proposed text), and the recommendation to apply it, because `check` verified the evidence of each. Changes that need thought never go into a package; if more than 8 need thought, show and ask 8 at a time, grouped by condition.
