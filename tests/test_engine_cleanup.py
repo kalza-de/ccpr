@@ -466,3 +466,23 @@ def test_an_open_run_file_not_yet_committed_keeps_the_reports_of_its_run(tmp_pat
     assert plan.reports == [".ccpr-docs/reviews/change-aaaa-review.md"]
     assert _kept(plan)[".ccpr-docs/reviews/change-yyyy-review.md"].reason == "run change-yyyy is open"
     assert plan.open_runs == ["change-yyyy", "change-zzzz"]
+
+
+def test_an_untracked_file_in_the_runs_directory_counts_only_when_its_name_is_a_run_id(tmp_path):
+    root = make_repo(
+        tmp_path,
+        {
+            run_path("change-aaaa"): run_file_text("change-aaaa"),
+            ".ccpr-docs/reviews/Not_A_Run-review.md": "r\n",
+            ".ccpr-docs/reviews/broken-1234-review.md": "r\n",
+        },
+    )
+    write(root, ".ccpr-state/runs/Not_A_Run.md", run_file_text("change-aaaa", "open"))
+    write(root, ".ccpr-state/runs/broken-1234.md", "not a run\n")
+
+    plan = cleanup.plan(root)
+
+    kept = _kept(plan)
+    assert plan.runs == [run_path("change-aaaa")]
+    assert kept[".ccpr-docs/reviews/broken-1234-review.md"].reason == "run broken-1234 does not load"
+    assert kept[".ccpr-docs/reviews/Not_A_Run-review.md"].reason.startswith("no run file for it")
