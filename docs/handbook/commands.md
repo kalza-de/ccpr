@@ -687,7 +687,7 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
 | `--reason <text>` | Why it starts late. Required with `--at-phase`, refused without. |
 
 - Creates the run file under a run id that no start commit in the history of any ref has used, so the id of a run
-  removed by [`ccpr cleanup`](#ccpr-cleanup) is not drawn again (a shallow clone knows only the history it has), pins `recipe_version`, records the installed ccpr version as
+  removed by [`ccpr cleanup`](#ccpr-cleanup) is not drawn again (a shallow clone knows only the history it has, and a history git cannot read counts no id as taken), pins `recipe_version`, records the installed ccpr version as
   `ccpr_version`,
   records the iteration and run base (the project's `HEAD`) and the content
   tree of the working tree at that moment (what `unchanged` compares
@@ -1286,7 +1286,10 @@ written. `--run` is accepted and ignored.
 - **Stays**: everything of an open run, open inbox entries, release notes
   (`*-release-notes.md`), project documents, work items, milestones, sprints,
   configuration and every other file. A file that is not committed, differs from
-  `HEAD`, is a symlink or a submodule, a run file that does not load, a report
+  `HEAD`, is hidden from `git status` (`assume-unchanged`, `skip-worktree`, a
+  sparse checkout; the output names the flag and how to clear it, and groups the
+  files a sparse checkout hides per directory, while `--json` lists every path),
+  is a symlink or a submodule, a run file that does not load, a report
   that no run file matches, and any other file in these directories is named with
   its reason. The files in `.ccpr-state/inbox/rejected/` stay too: they are
   findings ccpr could not accept, so nobody decided them; the output gives their
@@ -1306,7 +1309,9 @@ written. `--run` is accepted and ignored.
   whose body has the counts and the removed run ids. It commits only the listed
   paths; anything else you staged stays staged. If the commit fails (a hook, for
   example), every file is put back, the command exits `1` and says `nothing was
-  removed`. If it is killed after the deletion and before the commit, the next call
+  removed`; if the files cannot be put back either, it exits `1` and says they are
+  deleted on disk but not committed, with the command that restores them or
+  `ccpr cleanup --remove` again, which finishes the removal. If it is killed after the deletion and before the commit, the next call
   finishes it.
 - **Exit codes**: `0` for a list, a removal and `nothing to remove`; `1` for an
   error; `2` for a usage error. It is refused with exit `1` like every writing

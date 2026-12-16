@@ -144,7 +144,8 @@ cleanup, because the run is still open. The commit is local: ccpr never pushes,
 so you push it with the other release commits. Git keeps every file; how to read
 one and how to undo the cleanup: [storage](../storage.md#what-stays-current-what-is-a-log-what-can-go).
 
-If the command fails, nothing was removed: the step tells you the reason and the
+If the command fails, nothing was removed (unless its message says the files are
+deleted on disk but not committed): the step tells you the reason and the
 run closes anyway, because the release is already out. Run `ccpr cleanup`
 again once the cause is fixed.
 

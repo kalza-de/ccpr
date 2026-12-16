@@ -189,7 +189,10 @@ files of closed runs and closed inbox entries. It makes one commit, so
 | local files under the git dir | local | never touched |
 
 A file that is not committed, or differs from `HEAD`, is never removed, and
-neither is a symlink. A run file that does not load stays with its reports;
+neither is a symlink. Neither is a file git hides from `git status`
+(`assume-unchanged`, `skip-worktree`, or outside a sparse checkout): it stays and
+is named with how to clear the flag, and in a sparse checkout the files inside it
+are still removed. A run file that does not load stays with its reports;
 `ccpr runs abandon` removes such a file ([ending a run](ending-a-run.md)).
 
 **Reading a removed file.** `ccpr cleanup --remove` prints the command, with the
@@ -206,7 +209,11 @@ this command is how to read it after a cleanup.
 **Undoing a cleanup.** Find the commit with `git log --grep='^chore(ccpr): cleanup'`
 and run `git revert <commit>`. A cleanup commit is local until you push it. On a
 detached `HEAD` the commit lands there like any engine commit; after
-`git switch <branch>` the files are back.
+`git switch <branch>` the files are back. If the commit fails and git cannot put
+the files back either, the message says they are deleted on disk but not
+committed and names `git checkout -- <directories>` (only when that would not
+revert an edit of yours) or a second `ccpr cleanup --remove`, which finishes
+the removal.
 
 **Other open runs.** The cleanup always goes ahead and names the open runs.
 After it, a run in a worktree whose branch lacks the removed release or
@@ -226,7 +233,9 @@ shows only the entries that stay. The closed entries are what stops an
 identical finding from being filed again: after a cleanup the same finding
 becomes a new open entry. `ccpr runs start` never draws the id of a removed run
 again, because it skips every id that has a start commit in the history of any
-ref; a shallow clone knows only the history it has.
+ref; a shallow clone knows only the history it has, and when git cannot read the
+history at all (a ref to a missing object) `ccpr runs start` still works and no
+id counts as taken, so only an existing run file keeps an id from being drawn.
 
 **A report nobody can match.** A report in one of the directories whose run
 file is gone (an earlier abandon deleted it) stays, and `ccpr cleanup` names it

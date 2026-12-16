@@ -3,7 +3,7 @@ id: cleanup
 agent: orchestrator
 constraints:
   - "Run `ccpr cleanup --remove` in the main session without asking the human; a subagent does not run it."
-  - "On exit 1 nothing was removed: tell the human the reason and do not work around it (no hand-made `git rm`, no other command in its place)."
+  - "On exit 1 tell the human the message and do not work around it (no hand-made `git rm`, no other command in its place)."
   - "Never push: the cleanup commit is local, the human pushes it with the other release commits."
 ---
 Remove the files of closed runs and closed inbox entries. Performed by the
@@ -22,7 +22,8 @@ removed file, and the commit can be undone with `git revert`.
      a repeated review (see the output's last notice).
 3. Say that the commit is local and ccpr never pushes. The files of this release
    run stay until the next cleanup, because the run is still open.
-4. If the command exits 1, nothing was removed. Tell the human its message and
+4. If the command exits 1, nothing was removed, unless its message says the files
+   are deleted on disk but not committed. Tell the human its message and
    go on: the release is already out, so the cleanup does not block closing the
    run, and the failure is reported, not hidden. The human can run
    `ccpr cleanup` later.
