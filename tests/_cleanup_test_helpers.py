@@ -57,7 +57,7 @@ def entry_path(fingerprint):
 
 
 def head_files(root):
-    return set(git(root, "ls-tree", "-r", "--name-only", "HEAD").split("\n")) - {""}
+    return set(git(root, "ls-tree", "-r", "-z", "--name-only", "HEAD").split("\0")) - {""}
 
 
 def symlink_dir(root, rel, target):

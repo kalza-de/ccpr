@@ -442,6 +442,8 @@ def test_a_report_with_a_backslash_goes_and_the_edited_file_it_looks_like_stays(
     commit_all(project, "two look-alikes")
     (project / ".ccpr-docs" / "reviews" / "change-aaaa-x" / "y.md").write_text("edited\n", encoding="utf-8")
 
+    assert ".ccpr-docs/reviews/change-aaaa-x\\y.md" in head_files(project)
+
     code = _cleanup(project, "--remove")
 
     assert code == 0

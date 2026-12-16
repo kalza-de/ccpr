@@ -15,7 +15,7 @@ def _write(root, rel, text="x\n"):
 
 
 def _head_files(root):
-    return set(git(root, "ls-tree", "-r", "--name-only", "HEAD").split("\n")) - {""}
+    return set(git(root, "ls-tree", "-r", "-z", "--name-only", "HEAD").split("\0")) - {""}
 
 
 @pytest.fixture
@@ -396,6 +396,7 @@ def _backslash_and_slash_files(repo):
 def test_a_name_with_a_backslash_is_removed_and_the_file_it_looks_like_keeps_its_edit(repo):
     _backslash_and_slash_files(repo)
     (repo / "a" / "b.md").write_text("slash edited\n", encoding="utf-8")
+    assert "a\\b.md" in _head_files(repo)
 
     gitops.commit_removals(repo, ["a\\b.md"], "chore(ccpr): cleanup")
 
