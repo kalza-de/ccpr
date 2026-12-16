@@ -39,7 +39,9 @@ from pathlib import Path
 from ccpr.engine.workitems import provider_class
 from ccpr.install import agents as agents_mod
 from ccpr.install import legacy as legacy_mod
+from ccpr.install.claudedir import verify_claude_dir
 from ccpr.install.settings import PERMISSION_RULES, hook_command
+from ccpr.paths import UnsafeStatePathError
 from ccpr.resolver import LOCAL_SOURCE_DIR, agent_source_files, load_config
 from ccpr.schema.check import CONFIG_FILENAME
 from ccpr.schema.document import load_yaml_document
@@ -76,6 +78,11 @@ def self_test(project_root, data_root, *, quick=False):
 
 
 def _check_agent_copies(data_root, project_root):
+    try:
+        verify_claude_dir(project_root, agents_mod.DEST_SUBDIR.name)
+    except UnsafeStatePathError as exc:
+        return [CheckResult("agent-copies", "fail", str(exc))]
+
     results = []
     source_dir = data_root / "agents"
     own_source_dir = project_root / LOCAL_SOURCE_DIR / "agents"
@@ -134,6 +141,11 @@ def _check_legacy_entries(project_root):
 
 
 def _check_settings(data_root, project_root):
+    try:
+        verify_claude_dir(project_root)
+    except UnsafeStatePathError as exc:
+        return [CheckResult("settings-file", "fail", str(exc))]
+
     settings_path = project_root / ".claude" / "settings.json"
     if not settings_path.is_file():
         return [CheckResult("settings-file", "fail", f"{settings_path}: missing")]

@@ -36,7 +36,8 @@ The messages are one line and use no backtick or `$(`: inside double quotes both
 would run a command. Only `$rc` expands.
 
 `settings.json` and `settings.local.json` are never read or written through a
-symlink: `merge_settings()`, `set_default_mode()`, `remove_additional_directories()`, `add_allow_rules()` and
+symlink, and neither is anything below a symlinked or non-directory `.claude` (every link is refused, also one
+into the project): `merge_settings()`, `set_default_mode()`, `remove_additional_directories()`, `add_allow_rules()` and
 `set_auto_compact_window()` raise `InvalidSettingsError` first. Reading through a planted symlink and
 merging its content into what is written back would be a file-read primitive
 (same stance as `ccpr.install.agents`).
@@ -45,10 +46,11 @@ merging its content into what is written back would be a file-read primitive
 import json
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from ccpr.atomic import write_atomic
 from ccpr.hooknames import HOOK_KINDS, SAFE_NAME_PATTERN
+from ccpr.install.claudedir import verify_claude_dir
+from ccpr.paths import UnsafeStatePathError
 
 DENIED_TOOL = "SendMessage"
 
@@ -164,7 +166,7 @@ def merge_settings(project_root, registry):
     `InvalidSettingsError` (writing nothing) if an existing file is unreadable, not
     valid UTF-8 or not a valid JSON object.
     """
-    settings_path = Path(project_root) / ".claude" / "settings.json"
+    settings_path = _claude_file(project_root, "settings.json")
 
     if settings_path.is_symlink():
         # Checked first: `is_file()` below would follow the symlink.
@@ -303,8 +305,16 @@ def read_auto_compact_window(project_root):
     return _load_local_settings(_local_settings_path(project_root)).get("autoCompactWindow")
 
 
+def _claude_file(project_root, name):
+    """`.claude/<name>` of the project, after `.claude` itself was checked."""
+    try:
+        return verify_claude_dir(project_root) / name
+    except UnsafeStatePathError as exc:
+        raise InvalidSettingsError(str(exc)) from exc
+
+
 def _local_settings_path(project_root):
-    local_path = Path(project_root) / ".claude" / "settings.local.json"
+    local_path = _claude_file(project_root, "settings.local.json")
     if local_path.is_symlink():
         raise InvalidSettingsError(f"{local_path}: refusing to read/write through a symlink")
     return local_path

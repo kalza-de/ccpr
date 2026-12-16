@@ -447,3 +447,69 @@ def test_an_unreadable_settings_file_is_rejected_naming_the_path(tmp_path):
         settings_path.chmod(0o644)
 
     assert str(caught.value).startswith(f"{settings_path}: cannot read file: ")
+
+
+# ----------------------------------------------- a linked .claude directory
+
+
+def _linked_claude(tmp_path):
+    """A project whose `.claude` is a link to a directory outside it, holding invalid JSON."""
+    project = tmp_path / "project"
+    project.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    for name in ("settings.json", "settings.local.json"):
+        (outside / name).write_text("{not json", encoding="utf-8")
+    (project / ".claude").symlink_to(outside)
+    return project, outside
+
+
+def _outside_state(outside):
+    return {p.name: p.read_bytes() for p in sorted(outside.iterdir())}
+
+
+LOCAL_SETTINGS_CALLS = {
+    "set_default_mode": lambda project: settings_module.set_default_mode(project, "auto"),
+    "remove_additional_directories": lambda project: settings_module.remove_additional_directories(project, ["/x"]),
+    "add_allow_rules": lambda project: settings_module.add_allow_rules(project, ["Read(//x/**)"]),
+    "set_auto_compact_window": lambda project: settings_module.set_auto_compact_window(project, 5),
+    "read_auto_compact_window": lambda project: settings_module.read_auto_compact_window(project),
+}
+
+
+def test_merge_settings_refuses_a_linked_claude_dir_without_reading_through_it(tmp_path):
+    project, outside = _linked_claude(tmp_path)
+    before = _outside_state(outside)
+
+    with pytest.raises(InvalidSettingsError, match="refusing a symlinked path") as excinfo:
+        merge_settings(project, TWO_ENTRY_REGISTRY)
+
+    assert "invalid JSON" not in str(excinfo.value)
+    assert str(project / ".claude") in str(excinfo.value)
+    assert _outside_state(outside) == before
+
+
+@pytest.mark.parametrize("call", LOCAL_SETTINGS_CALLS.values(), ids=LOCAL_SETTINGS_CALLS.keys())
+def test_every_local_settings_function_refuses_a_linked_claude_dir_without_reading_through_it(tmp_path, call):
+    project, outside = _linked_claude(tmp_path)
+    before = _outside_state(outside)
+
+    with pytest.raises(InvalidSettingsError, match="refusing a symlinked path") as excinfo:
+        call(project)
+
+    assert "invalid JSON" not in str(excinfo.value)
+    assert _outside_state(outside) == before
+
+
+def test_merge_settings_refuses_a_claude_path_that_is_a_plain_file(tmp_path):
+    (tmp_path / ".claude").write_text("not a directory\n", encoding="utf-8")
+
+    with pytest.raises(InvalidSettingsError, match="expected a directory"):
+        merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+
+
+def test_local_settings_refuse_a_claude_path_that_is_a_plain_file(tmp_path):
+    (tmp_path / ".claude").write_text("not a directory\n", encoding="utf-8")
+
+    with pytest.raises(InvalidSettingsError, match="expected a directory"):
+        settings_module.set_default_mode(tmp_path, "auto")

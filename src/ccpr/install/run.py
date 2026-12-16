@@ -25,6 +25,7 @@ from pathlib import Path
 from ccpr.engine import gitops
 from ccpr.engine.worktrees import WORKTREES_DIRNAME, legacy_worktrees_dir
 from ccpr.install import agents as agents_mod
+from ccpr.install.claudedir import verify_claude_dir
 from ccpr.install import layout as layout_mod
 from ccpr.install import legacy as legacy_mod
 from ccpr.legacy_layout import legacy_local_dir_message
@@ -106,6 +107,12 @@ AGENTS_NOT_WRITTEN_HINT = (
 )
 
 
+CLAUDE_DIR_NOT_WRITTEN_HINT = (
+    "nothing was written except a git init accepted in this run; replace the link or file by a real directory "
+    "and run ccpr init again"
+)
+
+
 def _unreadable_project_file(project_root, messages, exc):
     return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[f"cannot read a project file: {exc}"])
 
@@ -129,6 +136,13 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
         return InitOutcome(EXIT_USAGE_ERROR, None, errors=[str(exc)])
     except _GitInitDeclined as exc:
         return InitOutcome(EXIT_FAILURE, None, errors=[str(exc)])
+
+    try:
+        verify_claude_dir(project_root, agents_mod.DEST_SUBDIR.name)
+    except UnsafeStatePathError as exc:
+        return InitOutcome(
+            EXIT_FAILURE, project_root, errors=[f"unsafe .claude directory: {exc}", CLAUDE_DIR_NOT_WRITTEN_HINT]
+        )
 
     findings = legacy_mod.find_legacy_entries(project_root)
     if findings:

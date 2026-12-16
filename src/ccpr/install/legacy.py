@@ -15,6 +15,8 @@ import re
 from pathlib import Path
 
 from ccpr import saferead
+from ccpr.install.claudedir import verify_claude_dir
+from ccpr.paths import UnsafeStatePathError
 
 DOT_CCPR_DIR_NAME = ".ccpr"
 SETTINGS_FILE = ".claude/settings.json"
@@ -35,9 +37,18 @@ def find_legacy_entries(project_root):
     """One finding line per legacy entry under `project_root`: the file and the entry."""
     root = Path(project_root)
     return [
-        *_settings_findings(_read_json_object(root / SETTINGS_FILE)),
+        *_settings_findings(_read_json_object(root / SETTINGS_FILE) if _claude_dir_is_safe(root) else {}),
         *_submodule_findings(_read_text(root / GITMODULES_FILE)),
     ]
+
+
+def _claude_dir_is_safe(root):
+    """Whether `.claude` can be read below; a link or file there is skipped, like a linked settings file."""
+    try:
+        verify_claude_dir(root)
+    except UnsafeStatePathError:
+        return False
+    return True
 
 
 def _read_text(path):

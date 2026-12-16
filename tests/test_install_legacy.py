@@ -71,3 +71,16 @@ def test_a_submodule_at_another_path_is_no_finding(tmp_path):
     (tmp_path / ".gitmodules").write_text('[submodule "x"]\n\tpath = vendor/.ccpr-tools\n')
 
     assert find_legacy_entries(tmp_path) == []
+
+
+def test_a_linked_claude_dir_is_not_read_through_and_gives_no_finding(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "settings.json").write_text(
+        json.dumps(_hook('bash "$CLAUDE_PROJECT_DIR/.ccpr/hooks/x.sh"')), encoding="utf-8"
+    )
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / ".claude").symlink_to(outside)
+
+    assert find_legacy_entries(project) == []

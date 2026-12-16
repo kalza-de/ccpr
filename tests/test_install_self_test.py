@@ -1182,3 +1182,41 @@ def test_a_registry_hook_name_that_is_not_a_ccpr_hook_subcommand_is_a_fail_found
     assert len(registry_fails) == 1
     assert "no-such-hook" in registry_fails[0].message
     assert "not a hook ccpr has" in registry_fails[0].message
+
+
+def _healthy_project_with_linked(ccpr_root, tmp_path, linked):
+    """A healthy project whose `.claude` (or `.claude/agents`) is moved outside and linked back."""
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    outside = tmp_path / "outside"
+    if linked == ".claude":
+        (project_root / ".claude").rename(outside)
+        (project_root / ".claude").symlink_to(outside)
+    else:
+        outside.mkdir()
+        (project_root / ".claude" / "agents").rename(outside / "agents")
+        (project_root / ".claude" / "agents").symlink_to(outside / "agents")
+    return project_root
+
+
+@pytest.mark.parametrize("quick", [False, True])
+def test_a_linked_claude_dir_is_a_fail_naming_the_path_for_copies_and_settings(ccpr_root, tmp_path, quick):
+    project_root = _healthy_project_with_linked(ccpr_root, tmp_path, ".claude")
+
+    results = self_test(project_root, ccpr_root, quick=quick)
+
+    messages = {r.id: r.message for r in _fails(results)}
+    assert f"{project_root / '.claude'}: refusing a symlinked path" in messages["settings-file"]
+    assert f"{project_root / '.claude'}: refusing a symlinked path" in messages["agent-copies"]
+    assert not any(r.id.startswith("agent-copy:") and r.status == "ok" for r in results)
+
+
+def test_a_linked_claude_agents_dir_is_a_fail_naming_the_path_and_settings_stay_checked(ccpr_root, tmp_path):
+    project_root = _healthy_project_with_linked(ccpr_root, tmp_path, ".claude/agents")
+
+    results = self_test(project_root, ccpr_root, quick=True)
+
+    messages = {r.id: r.message for r in _fails(results)}
+    assert f"{project_root / '.claude' / 'agents'}: refusing a symlinked path" in messages["agent-copies"]
+    assert "settings-file" not in messages

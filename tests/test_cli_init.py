@@ -739,3 +739,175 @@ def test_init_with_unusable_hook_registry_fails_and_leaves_settings_unchanged(tm
 
     assert result.returncode == 1, result.stdout + result.stderr
     assert settings_path.read_bytes() == settings_before
+
+
+# ------------------------------------------- a linked .claude or .claude/agents
+
+
+def _outside_dir(tmp_path):
+    outside = tmp_path / "outside"
+    (outside / "agents").mkdir(parents=True)
+    (outside / "settings.json").write_text("not ccpr's\n", encoding="utf-8")
+    (outside / "agents" / "old-agent.md").write_text("stale copy\n", encoding="utf-8")
+    return outside
+
+
+def _listing(directory):
+    return {
+        str(p.relative_to(directory)): (p.read_bytes() if p.is_file() else None) for p in sorted(directory.rglob("*"))
+    }
+
+
+def _commit_count(project):
+    return int(git(project, "rev-list", "--count", "HEAD").strip())
+
+
+def _project_with_linked(tmp_path, which, outside):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    git(project, "config", "user.email", "test@example.com")
+    git(project, "config", "user.name", "Test")
+    git(project, "commit", "-q", "-m", "initial", "--allow-empty")
+    if which == ".claude":
+        (project / ".claude").symlink_to(outside)
+    else:
+        (project / ".claude").mkdir()
+        (project / ".claude" / "agents").symlink_to(outside / "agents")
+    return project
+
+
+def _project_state(project):
+    return git(project, "status", "--porcelain", "--ignored"), _commit_count(project)
+
+
+@pytest.mark.parametrize("which", [".claude", ".claude/agents"])
+def test_init_refuses_a_linked_claude_dir_and_writes_nothing_anywhere(tmp_path, which):
+    outside = _outside_dir(tmp_path)
+    project = _project_with_linked(tmp_path, which, outside)
+    git(project, "add", "-A")
+    before_outside = _listing(outside)
+    before_project = _project_state(project)
+    before_tree = _tree_snapshot(project)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 1
+    assert "unexpected error" not in result.stderr
+    assert f"{which}: refusing a symlinked path" in result.stderr
+    assert "replace" in result.stderr
+    assert _listing(outside) == before_outside
+    assert _project_state(project) == before_project
+    assert _tree_snapshot(project) == before_tree
+
+
+@pytest.mark.parametrize("which", [".claude", ".claude/agents"])
+def test_init_leaves_a_stale_agent_copy_behind_the_link_in_place(tmp_path, which):
+    outside = _outside_dir(tmp_path)
+    project = _project_with_linked(tmp_path, which, outside)
+    (project / ".gitignore").write_text(
+        "# >>> ccpr managed >>>\n.claude/agents/old-agent.md\n# <<< ccpr managed <<<\n", encoding="utf-8"
+    )
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 1
+    assert (outside / "agents" / "old-agent.md").read_text(encoding="utf-8") == "stale copy\n"
+
+
+def _link_claude_inside(project):
+    (project / "real-claude").mkdir()
+    (project / ".claude").symlink_to(project / "real-claude")
+
+
+def _link_claude_dangling(project):
+    (project / ".claude").symlink_to(project / "missing-dir")
+
+
+def _claude_is_a_plain_file(project):
+    (project / ".claude").write_text("not a directory\n", encoding="utf-8")
+
+
+def _link_agents_inside(project):
+    (project / ".claude").mkdir()
+    (project / "real-agents").mkdir()
+    (project / ".claude" / "agents").symlink_to(project / "real-agents")
+
+
+def _link_agents_dangling(project):
+    (project / ".claude").mkdir()
+    (project / ".claude" / "agents").symlink_to(project / "missing-dir")
+
+
+def _agents_is_a_plain_file(project):
+    (project / ".claude").mkdir()
+    (project / ".claude" / "agents").write_text("not a directory\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("make_variant", "named"),
+    [
+        (_link_claude_inside, ".claude: refusing a symlinked path"),
+        (_link_claude_dangling, ".claude: refusing a symlinked path"),
+        (_claude_is_a_plain_file, ".claude: expected a directory"),
+        (_link_agents_inside, ".claude/agents: refusing a symlinked path"),
+        (_link_agents_dangling, ".claude/agents: refusing a symlinked path"),
+        (_agents_is_a_plain_file, ".claude/agents: expected a directory"),
+    ],
+)
+def test_init_refuses_every_other_unsafe_claude_dir_before_writing_anything(tmp_path, make_variant, named):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    make_variant(project)
+    before_tree = _tree_snapshot(project)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 1
+    assert "unexpected error" not in result.stderr
+    assert named in result.stderr
+    assert _tree_snapshot(project) == before_tree
+    assert not (project / ".gitignore").exists()
+    assert not (project / ".ccpr-state").exists()
+
+
+def test_init_works_again_once_the_linked_claude_dir_is_replaced_by_a_real_directory(tmp_path):
+    outside = _outside_dir(tmp_path)
+    project = _project_with_linked(tmp_path, ".claude", outside)
+    assert run_ccpr("init", "--project", str(project), "--non-interactive").returncode == 1
+
+    (project / ".claude").unlink()
+    (project / ".claude").mkdir()
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert (project / ".claude" / "settings.json").is_file()
+
+
+def test_init_and_permission_mode_work_in_a_project_reached_through_a_symlink(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    reached = tmp_path / "reached"
+    reached.symlink_to(project)
+
+    init_result = run_ccpr("init", "--project", str(reached), "--non-interactive")
+    mode_result = run_ccpr("config", "permission-mode", "auto", "--project", str(reached))
+
+    assert init_result.returncode == 0, init_result.stderr
+    assert mode_result.returncode == 0, mode_result.stderr
+    assert (project / ".claude" / "settings.json").is_file()
+    assert json.loads((project / ".claude" / "settings.local.json").read_text())["permissions"]["defaultMode"] == "auto"
+
+
+def test_permission_mode_through_the_cli_refuses_a_linked_claude_dir_and_writes_nothing(tmp_path):
+    outside = _outside_dir(tmp_path)
+    project = _project_with_linked(tmp_path, ".claude", outside)
+    before_outside = _listing(outside)
+
+    result = run_ccpr("config", "permission-mode", "auto", "--project", str(project))
+
+    assert result.returncode == 1
+    assert ".claude: refusing a symlinked path" in result.stderr
+    assert _listing(outside) == before_outside

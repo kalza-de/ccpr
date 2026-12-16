@@ -9,7 +9,9 @@ directory (`.ccpr-worktrees/`), also when the project has no agent copy.
 
 A destination counts as a previous ccpr copy only if it is a regular file and
 is either byte-identical or listed in the managed block. A symlink or directory
-is never ours and is always reported as a conflict.
+is never ours and is always reported as a conflict. A `.claude` or `.claude/agents` that is a symlink (outside
+the project, into it or dangling) or not a directory is refused before anything is created, written or removed:
+`sync_agents` raises `UnsafeStatePathError`.
 
 Managed-block trust boundary: every path read from the block is validated
 against `MANAGED_ENTRY_PATTERN` before it is trusted, including for stale-copy
@@ -25,6 +27,7 @@ from pathlib import Path
 from ccpr.atomic import write_atomic
 from ccpr.engine.worktrees import WORKTREES_DIRNAME
 from ccpr.install import projectfiles
+from ccpr.install.claudedir import verify_claude_dir
 from ccpr.resolver import agent_source_files
 
 GITIGNORE_MANAGED_START = "# >>> ccpr managed >>>"
@@ -58,7 +61,7 @@ class AgentSyncResult:
 
 def sync_agents(data_root, project_root):
     """Sync agent copies and the managed `.gitignore` block. Idempotent."""
-    dest_dir = Path(project_root) / DEST_SUBDIR
+    dest_dir = verify_claude_dir(project_root, DEST_SUBDIR.name)
     dest_dir.mkdir(parents=True, exist_ok=True)
 
     gitignore_path = Path(project_root) / ".gitignore"

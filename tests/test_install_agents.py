@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from ccpr.install.agents import GITIGNORE_MANAGED_END, GITIGNORE_MANAGED_START, read_managed_block, sync_agents
+from ccpr.paths import UnsafeStatePathError
 
 FIXTURE_CCPR_ROOT = Path(__file__).resolve().parent / "fixtures" / "ccpr_root"
 
@@ -428,3 +429,41 @@ def test_a_second_run_leaves_project_agent_copies_unchanged(ccpr_root, project_r
     assert ".claude/agents/mobile-dev.md" in result.unchanged
     assert result.created == [] and result.updated == [] and result.removed == []
     assert (project_root / ".gitignore").read_bytes() == gitignore_before
+
+
+def _stale_copy_behind_a_link(project_root, tmp_path, linked):
+    outside = tmp_path / "outside"
+    (outside / "agents").mkdir(parents=True)
+    stale = outside / "agents" / "old-agent.md"
+    stale.write_text("stale copy\n", encoding="utf-8")
+    if linked == ".claude":
+        (project_root / ".claude").symlink_to(outside)
+    else:
+        (project_root / ".claude").mkdir()
+        (project_root / ".claude" / "agents").symlink_to(outside / "agents")
+    (project_root / ".gitignore").write_text(
+        f"{GITIGNORE_MANAGED_START}\n.claude/agents/old-agent.md\n{GITIGNORE_MANAGED_END}\n", encoding="utf-8"
+    )
+    return outside, stale
+
+
+@pytest.mark.parametrize("linked", [".claude", ".claude/agents"])
+def test_sync_agents_refuses_a_linked_claude_dir_and_writes_and_removes_nothing_behind_it(
+    ccpr_root, project_root, tmp_path, linked
+):
+    outside, stale = _stale_copy_behind_a_link(project_root, tmp_path, linked)
+    gitignore_before = (project_root / ".gitignore").read_bytes()
+
+    with pytest.raises(UnsafeStatePathError, match="refusing a symlinked path"):
+        sync_agents(ccpr_root, project_root)
+
+    assert stale.read_text(encoding="utf-8") == "stale copy\n"
+    assert sorted(p.name for p in (outside / "agents").iterdir()) == ["old-agent.md"]
+    assert (project_root / ".gitignore").read_bytes() == gitignore_before
+
+
+def test_sync_agents_refuses_a_claude_dir_that_is_a_plain_file(ccpr_root, project_root):
+    (project_root / ".claude").write_text("not a directory\n", encoding="utf-8")
+
+    with pytest.raises(UnsafeStatePathError, match="expected a directory"):
+        sync_agents(ccpr_root, project_root)
