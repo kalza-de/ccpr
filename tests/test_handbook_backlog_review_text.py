@@ -237,6 +237,7 @@ def test_every_shipped_recipe_has_a_handbook_page_and_a_row_in_the_handbook_read
         "bugfix",
         "change",
         "inbox-triage",
+        "knowledge-review",
         "project-setup",
         "release",
         "software-project",
