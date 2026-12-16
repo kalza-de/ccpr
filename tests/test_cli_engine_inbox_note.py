@@ -2,8 +2,9 @@
 
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 
+import pytest
 from _cli_engine_test_helpers import git, make_project, run_ccpr
 
 _ENTRY = """\
@@ -18,7 +19,51 @@ summary: a small finding outside the assignment
 ---
 Details go here.
 """
-TODAY = date.today().isoformat()
+_NOTE_DATE = re.compile(r"^([ \t]*- )(\S+)(: )", re.MULTILINE)
+_DATE_PLACEHOLDER = "<DATE>"
+
+
+def _normalise_note_dates(text, started, finished):
+    """Replace each note line's date by a placeholder after checking it lies in [started, finished]."""
+    found = []
+
+    def check(match):
+        try:
+            noted = date.fromisoformat(match.group(2))
+        except ValueError:
+            raise AssertionError(f"note line has no valid YYYY-MM-DD date: {match.group(0)!r}") from None
+        assert started <= noted <= finished, f"note date {noted} outside {started}..{finished}"
+        found.append(noted)
+        return match.group(1) + _DATE_PLACEHOLDER + match.group(3)
+
+    normalised = _NOTE_DATE.sub(check, text)
+    assert found, f"no note date found in {text!r}"
+    return normalised
+
+
+def _dates_normalised(text, started):
+    return _normalise_note_dates(text, started, date.today())
+
+
+_DAY = timedelta(days=1)
+_D = date(2026, 6, 15)
+
+
+def test_the_note_date_check_accepts_the_start_date_and_the_end_date():
+    text = f"- {_D}: a\n- {_D + _DAY}: b\n"
+
+    assert _normalise_note_dates(text, _D, _D + _DAY) == "- <DATE>: a\n- <DATE>: b\n"
+
+
+@pytest.mark.parametrize("noted", [_D - _DAY, _D + 2 * _DAY, "2026-13-45", "tomorrow"])
+def test_the_note_date_check_fails_for_a_date_outside_the_range_or_malformed(noted):
+    with pytest.raises(AssertionError):
+        _normalise_note_dates(f"- {noted}: a\n", _D, _D + _DAY)
+
+
+def test_the_note_date_check_fails_for_a_text_without_a_note_date():
+    with pytest.raises(AssertionError):
+        _normalise_note_dates("Details go here.\n", _D, _D + _DAY)
 
 
 def _ingest_one_entry(project_root, content=_ENTRY):
@@ -35,6 +80,7 @@ def _entry_path(project_root, entry_id):
 
 
 def test_a_note_is_appended_under_a_notes_heading_and_the_rest_stays_byte_for_byte(tmp_path):
+    started = date.today()
     project_root = make_project(tmp_path)
     entry_id = _ingest_one_entry(project_root)
     before = _entry_path(project_root, entry_id).read_text(encoding="utf-8")
@@ -43,10 +89,11 @@ def test_a_note_is_appended_under_a_notes_heading_and_the_rest_stays_byte_for_by
 
     assert result.returncode == 0, result.stderr
     after = _entry_path(project_root, entry_id).read_text(encoding="utf-8")
-    assert after == before + f"\n## Notes\n\n- {TODAY}: location is really other/file.py\n"
+    assert _dates_normalised(after, started) == before + "\n## Notes\n\n- <DATE>: location is really other/file.py\n"
 
 
 def test_a_second_note_goes_under_the_same_heading(tmp_path):
+    started = date.today()
     project_root = make_project(tmp_path)
     entry_id = _ingest_one_entry(project_root)
 
@@ -54,11 +101,14 @@ def test_a_second_note_goes_under_the_same_heading(tmp_path):
     run_ccpr(project_root, "inbox", "note", entry_id, "second")
 
     after = _entry_path(project_root, entry_id).read_text(encoding="utf-8")
-    assert after.endswith(f"Details go here.\n\n## Notes\n\n- {TODAY}: first\n- {TODAY}: second\n")
+    assert _dates_normalised(after, started).endswith(
+        "Details go here.\n\n## Notes\n\n- <DATE>: first\n- <DATE>: second\n"
+    )
     assert after.count("## Notes") == 1
 
 
 def test_a_crlf_entry_keeps_its_frontmatter_and_body_bytes(tmp_path):
+    started = date.today()
     project_root = make_project(tmp_path)
     entry_id = _ingest_one_entry(project_root)
     path = _entry_path(project_root, entry_id)
@@ -68,7 +118,8 @@ def test_a_crlf_entry_keeps_its_frontmatter_and_body_bytes(tmp_path):
     result = run_ccpr(project_root, "inbox", "note", entry_id, "hello")
 
     assert result.returncode == 0, result.stderr
-    assert path.read_bytes() == crlf + f"\r\n## Notes\r\n\r\n- {TODAY}: hello\r\n".encode()
+    after = _dates_normalised(path.read_bytes().decode("utf-8"), started)
+    assert after.encode("utf-8") == crlf + b"\r\n## Notes\r\n\r\n- <DATE>: hello\r\n"
 
 
 def test_the_note_is_committed_by_the_engine_and_changes_no_state(tmp_path):
@@ -89,6 +140,7 @@ def test_the_note_is_committed_by_the_engine_and_changes_no_state(tmp_path):
 
 
 def test_a_new_finding_with_the_same_kind_location_and_summary_is_still_a_duplicate(tmp_path):
+    started = date.today()
     project_root = make_project(tmp_path)
     entry_id = _ingest_one_entry(project_root)
     run_ccpr(project_root, "inbox", "note", entry_id, "a note")
@@ -98,7 +150,7 @@ def test_a_new_finding_with_the_same_kind_location_and_summary_is_still_a_duplic
     assert entry_id_again == entry_id
     text = _entry_path(project_root, entry_id).read_text(encoding="utf-8")
     assert "occurrences: 2" in text
-    assert text.endswith(f"## Notes\n\n- {TODAY}: a note\n")
+    assert _dates_normalised(text, started).endswith("## Notes\n\n- <DATE>: a note\n")
 
 
 def test_a_note_on_an_unknown_id_is_refused_naming_the_listing_and_writes_nothing(tmp_path):
@@ -145,6 +197,7 @@ def test_an_empty_note_is_a_usage_error_and_an_over_long_one_an_engine_error(tmp
 
 
 def test_the_listing_shows_the_notes_plain_and_in_json_and_an_entry_without_notes_is_unchanged(tmp_path):
+    started = date.today()
     project_root = make_project(tmp_path)
     entry_id = _ingest_one_entry(project_root)
     plain_before = run_ccpr(project_root, "inbox").stdout
@@ -156,12 +209,13 @@ def test_the_listing_shows_the_notes_plain_and_in_json_and_an_entry_without_note
 
     plain = run_ccpr(project_root, "inbox").stdout
     assert plain.startswith(plain_before.rstrip("\n") + "\n")
-    assert re.search(rf"^    - {TODAY}: first\n    - {TODAY}: second\n$", plain, re.MULTILINE)
+    assert re.search(r"^    - <DATE>: first\n    - <DATE>: second\n$", _dates_normalised(plain, started), re.MULTILINE)
     notes = json.loads(run_ccpr(project_root, "inbox", "--json").stdout)["entries"][0]["notes"]
-    assert notes == [f"- {TODAY}: first", f"- {TODAY}: second"]
+    assert _dates_normalised("\n".join(notes), started).split("\n") == ["- <DATE>: first", "- <DATE>: second"]
 
 
 def test_an_entry_with_no_body_and_no_final_newline_gets_its_heading_on_a_line_of_its_own(tmp_path):
+    started = date.today()
     project_root = make_project(tmp_path)
     entry_id = _ingest_one_entry(project_root)
     path = _entry_path(project_root, entry_id)
@@ -171,7 +225,8 @@ def test_an_entry_with_no_body_and_no_final_newline_gets_its_heading_on_a_line_o
     result = run_ccpr(project_root, "inbox", "note", entry_id, "hello")
 
     assert result.returncode == 0, result.stderr
-    assert path.read_text(encoding="utf-8") == f"{frontmatter_only}\n## Notes\n\n- {TODAY}: hello\n"
+    after = _dates_normalised(path.read_text(encoding="utf-8"), started)
+    assert after == f"{frontmatter_only}\n## Notes\n\n- <DATE>: hello\n"
 
 
 def _assert_note_refused_and_nothing_written(project_root, entry_id, note, expected_text):
