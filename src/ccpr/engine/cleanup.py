@@ -32,6 +32,8 @@ _SCANNED_DIRS = (RUNS_DIR, ENTRIES_DIR, *REPORT_DIRS)
 _RELEASE_NOTES_SUFFIX = "-release-notes.md"
 _GITKEEP = ".gitkeep"
 _REMOVABLE_STATUS = (" D", "D ")  # deleted on disk, or deleted in the index
+_INDEX_DELETED = "D "
+_STILL_ON_DISK_REASON = "removed from git's index but still on disk; commit that removal or `git add` it back"
 _SYMLINK_MODE = "120000"
 _GITLINK_MODE = "160000"
 _ENTRY_SUFFIX = ".md"
@@ -213,6 +215,8 @@ def _link_or_changed(context, mode, path):
     if (hidden := context.hidden.get(path)) is not None:
         return hidden
     code = context.dirty.get(path)
+    if code == _INDEX_DELETED and os.path.lexists(context.root / path):
+        return _STILL_ON_DISK_REASON
     if code is not None and code not in _REMOVABLE_STATUS:
         return "changed since the last commit; commit or restore it first"
     return None

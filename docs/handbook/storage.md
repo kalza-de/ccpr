@@ -189,7 +189,9 @@ files of closed runs and closed inbox entries. It makes one commit, so
 | local files under the git dir | local | never touched |
 
 A file that is not committed, or differs from `HEAD`, is never removed, and
-neither is a symlink. Neither is a file git hides from `git status`
+neither is a symlink. A file whose removal is staged but which is still on disk
+(`git rm --cached`) stays too, named with how to go on; a staged removal of a file
+that is gone from the disk is finished by `ccpr cleanup`. Neither is a file git hides from `git status`
 (`assume-unchanged`, `skip-worktree`, or outside a sparse checkout): it stays and
 is named with how to clear the flag, and in a sparse checkout the files inside it
 are still removed. A run file that does not load stays with its reports;

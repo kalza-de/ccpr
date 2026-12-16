@@ -189,6 +189,36 @@ def test_a_file_already_deleted_is_removable_so_an_interrupted_cleanup_finishes(
     assert report in plan.reports
 
 
+REPORT_PATH = ".ccpr-docs/reviews/change-aaaa-review.md"
+
+
+def test_a_report_removed_from_the_index_but_still_on_disk_stays_with_its_edit(project):
+    report = ".ccpr-docs/reviews/change-aaaa-review.md"
+    git(project, "rm", "-q", "--cached", report)
+    (project / report).write_text("my edit\n", encoding="utf-8")
+
+    plan = cleanup.plan(project)
+    cleanup.remove(project, plan)
+
+    reason = _kept(plan)[report].reason
+    assert "removed from git's index but still on disk" in reason
+    assert "commit that removal or `git add` it back" in reason
+    assert report not in plan.removable
+    assert (project / report).read_text(encoding="utf-8") == "my edit\n"
+
+
+def test_a_run_file_removed_from_the_index_but_still_on_disk_stays_with_its_reports(project):
+    git(project, "rm", "-q", "--cached", run_path("change-aaaa"))
+
+    plan = cleanup.plan(project)
+    cleanup.remove(project, plan)
+
+    assert run_path("change-aaaa") not in plan.removable
+    assert "removed from git's index but still on disk" in _kept(plan)[run_path("change-aaaa")].reason
+    assert _kept(plan)[REPORT_PATH].reason == "run change-aaaa has uncommitted changes"
+    assert (project / run_path("change-aaaa")).exists() and (project / REPORT_PATH).exists()
+
+
 def test_deleted_run_and_entry_files_are_judged_by_their_content_in_head(project):
     (project / run_path("change-aaaa")).unlink()
     (project / run_path("change-bbbb")).unlink()
