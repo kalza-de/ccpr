@@ -50,7 +50,7 @@ A `drop` may rest only on a text that repeats the entry for the same reader, on 
 
 A change is asked on its own, with its full text, when it:
 
-- drops an entry of a rule file or a `MEMORY.md`;
+- drops an entry of a rule file or a `MEMORY.md`, or an `## Agent Rules` bullet of `stack.md` (an agent loads its copy in the block); other drops in `stack.md` are routine;
 - corrects or merges entries into a text that demands less than they did, because an obligation, prohibition or condition is missing (a changed value, name or pointer does not count; a merge that loses nothing is routine; when `propose` cannot tell, it asks);
 - is a stack block that differs from the live block in a way no proposal explains (any `drift`, also where a proposal exists, because you have not seen that difference through it), is over 40 lines or has no bullet left.
 
