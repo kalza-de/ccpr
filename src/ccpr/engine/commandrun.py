@@ -45,7 +45,7 @@ def run_command_line(command_str, cwd, timeout):
 
 
 _VAR_ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
-_OPERATOR_WORD = re.compile(r"&&|\|\||\||;")
+_OPERATOR_WORD = re.compile(r"&&|[|;]")
 _REDIRECT_WORD = re.compile(r"\d*[<>]")
 
 

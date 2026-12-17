@@ -75,7 +75,7 @@ def test_no_shell_syntax_in_plain_wrapped_and_quoted_commands(command):
     assert shell_syntax_in_command(command) is None
 
 
-@pytest.mark.parametrize("command", ["a 'unbalanced", 'a "unbalanced && b', "a \\"])
+@pytest.mark.parametrize("command", ["a 'unbalanced", 'a "unbalanced && b', "a \\", "a && 'b", 'a ; "b'])
 def test_unbalanced_quote_gives_no_shell_syntax_finding(command):
     assert shell_syntax_in_command(command) is None
 
