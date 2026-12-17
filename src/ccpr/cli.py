@@ -226,7 +226,8 @@ def _run_check(argv):
             "the project's `.ccpr-custom` and the `recipe_sources` of ccpr.config.yml, "
             "whose files (only these) are not counted in `N file(s) checked`, and the project's own "
             "regulatory packs in `.ccpr-custom/regulatory/` and own agents in "
-            "`.ccpr-custom/agents/`, whose files are not counted either)"
+            "`.ccpr-custom/agents/`, whose files are not counted either). A ccpr.config.yml named as a path "
+            "also gets a warning (not counted) for shell syntax in a `commands` entry, which runs without a shell"
         ),
     )
     args = parser.parse_args(argv)

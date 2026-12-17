@@ -355,6 +355,13 @@ be in its own `team`).
   never cross-checked, because it stays empty until planning writes it. A
   `command` criterion naming a command that is not configured is reported by
   `ccpr gate`, when the criterion runs.
+- **Shell syntax in `commands`:** a named `ccpr.config.yml` that passes the schema check also prints a warning on
+  stderr (`ccpr check: warning: ...`) for each `commands.<name>` entry that uses a leading `cd`, a `VAR=value`
+  prefix, `&&`, `||`, `|`, `;`, `&` or a redirect (`<`, `>`, `2>&1`) outside quotes, because entries run without a
+  shell. The warning names the entry and the way out (`sh -c '...'`, a Makefile target or a script). It is not
+  counted and does not change the exit code. `$(...)`, backticks, globs and `~` are not reported, the inner command
+  of a `sh -c` call is not checked, and an entry that cannot be parsed is not reported either. A config with a schema
+  error gets the error and no warning. A run without paths does not look at `commands`.
 
 Output: `path:line: field: reason` per problem (line is best effort), then
 `N file(s) checked, M error(s)`. Exit: `0` valid, `1` errors, `2` a path does not

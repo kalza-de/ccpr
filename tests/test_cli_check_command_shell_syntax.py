@@ -169,3 +169,13 @@ def test_check_warning_does_not_change_exit_code_or_count_with_a_real_error(proj
     assert out.splitlines()[-1] == "2 file(s) checked, 1 error(s)"
     assert len(err) == 1
     assert "commands.setup" in err[0]
+
+
+def test_check_help_names_the_shell_syntax_warning(capsys):
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["check", "--help"])
+
+    assert stop.value.code == 0
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert "ccpr.config.yml named as a path also gets a warning" in help_text
+    assert "shell syntax in a `commands` entry" in help_text
