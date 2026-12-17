@@ -1123,6 +1123,30 @@ def load_regulatory_pack(data_root, pack_name, custom_root=None):
     raise UnknownRegulatoryPackError(f"unknown regulatory pack {pack_name!r}: no such file {' or '.join(searched)}")
 
 
+def invalid_regulatory_packs(data_root, regulatory, custom_root=None):
+    """`[(pack_name, reason), ...]` for each `regulatory` entry that
+    `load_regulatory_pack()` can't resolve, among the shipped
+    packs and those in `custom_root/regulatory/`.
+
+    Reuses that function (not a file-exists check) so `write` never accepts a
+    pack the gate would later reject on name, presence or parse.
+    """
+    if not regulatory:
+        return []
+    invalid = []
+    for name in regulatory:
+        try:
+            load_regulatory_pack(data_root, name, custom_root)
+        except UnknownRegulatoryPackError as exc:
+            invalid.append((name, str(exc)))
+    return invalid
+
+
+def invalid_regulatory_packs_of(resolution, regulatory):
+    """`invalid_regulatory_packs()` with the roots the gate itself uses for `resolution`."""
+    return invalid_regulatory_packs(_data_root(resolution), regulatory, _custom_root(resolution))
+
+
 def _regulatory_criteria(resolution, config, phase_tags):
     """`[(criterion_id, Criterion), ...]` for every criterion of the packs in
     `config.regulatory` whose tags intersect `phase_tags`.

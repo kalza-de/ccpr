@@ -354,7 +354,9 @@ be in its own `team`).
   find `recipe_sources`; an invalid config is ignored there, and `commands` is
   never cross-checked, because it stays empty until planning writes it. A
   `command` criterion naming a command that is not configured is reported by
-  `ccpr gate`, when the criterion runs.
+  `ccpr gate`, when the criterion runs. Naming a config that passes its schema check also checks that every
+  `regulatory` name resolves to a valid pack, shipped or in `.ccpr-custom/regulatory/` next to that config; each name
+  that does not is reported as an error of the field `regulatory`.
 
 Output: `path:line: field: reason` per problem (line is best effort), then
 `N file(s) checked, M error(s)`. Exit: `0` valid, `1` errors, `2` a path does not
@@ -694,6 +696,9 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
 | `--iteration <n>` | With `--at-phase` on a `repeat: per-sprint` phase: the iteration (`0` or more, required there). Elsewhere omit it or give `0`. Needs `--at-phase`. |
 | `--reason <text>` | Why it starts late. Required with `--at-phase`, refused without. |
 
+- Refuses with exit `1`, before it writes anything (also with `--at-phase`), when a name in `regulatory` of
+  `ccpr.config.yml` does not resolve to a valid pack; the message names each pack, the reason and the way out
+  (repair the pack file or the `regulatory` list, then start again).
 - Creates the run file under a run id that no start commit in the history of any ref has used, so the id of a run
   removed by [`ccpr cleanup`](#ccpr-cleanup) is not drawn again (a shallow clone knows only the history it has, and a history git cannot read counts no id as taken), pins `recipe_version`, records the installed ccpr version as
   `ccpr_version`,
