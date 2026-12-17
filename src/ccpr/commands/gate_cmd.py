@@ -12,8 +12,8 @@ need an agent's judgement).
 `--full` runs every command criterion even where `skip_unchanged_commands` would skip it.
 
 `--list` prints the id and type of each criterion of the due gate and runs
-nothing; a manual `--judge` is refused from the same list, before any
-criterion runs.
+nothing; a `--judge` for an id the gate does not have, and a manual
+`--judge`, are refused from the same list, before any criterion runs.
 
 Without any `--judge`, pending criteria just print the report (a status
 query, exit 0). With at least one `--judge`, every pending criterion must end
@@ -112,10 +112,19 @@ def _run(argv, prog):
         _print_criterion_list(gate_mod.list_criteria(ctx.resolution, ctx.project_root, run_id, ctx.config), args.json)
         return context.EXIT_OK
 
-    if judgements and not allow_manual_judge:
+    if judgements:
         listed = gate_mod.list_criteria(ctx.resolution, ctx.project_root, run_id, ctx.config)
+        listed_ids = [c.id for c in listed]
+        unknown = [criterion_id for criterion_id in judgements if criterion_id not in listed_ids]
+        if unknown:
+            context.print_error(
+                prog,
+                f"--judge for {', '.join(unknown)}: not a criterion of this gate "
+                f"(criteria: {', '.join(listed_ids)}); nothing recorded",
+            )
+            return context.EXIT_USAGE_ERROR
         manual_judged = [c.id for c in listed if c.type == "manual" and c.id in judgements]
-        if manual_judged:
+        if manual_judged and not allow_manual_judge:
             context.print_error(
                 prog,
                 f"--judge for {', '.join(manual_judged)}: a manual criterion is the human's to judge; "

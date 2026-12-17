@@ -232,6 +232,23 @@ def test_a_run_without_a_session_note_is_found_through_the_ccpr_calls_in_the_tra
     assert report["total"]["output_tokens"] == 222 + 2
 
 
+def test_a_session_whose_only_call_line_holds_a_raw_line_separator_is_still_found_in_the_report(tmp_path, config_dir):
+    project_root, run_id = _closed_run(tmp_path)
+    folder = re.sub(r"[^A-Za-z0-9]", "-", str(project_root.resolve()))
+    _transcript(SESSION, _typical_entries(), folder=folder)
+    call = assistant(1, "m1", content=[bash("t1", f"ccpr gate --run {run_id} # a\u2028b")])
+    line = json.dumps(call, ensure_ascii=False)
+    assert "\u2028" in line
+    write_jsonl(_projects() / folder / "session-sep.jsonl", [], tail=line + "\n")
+
+    report = json.loads(_measure(project_root, run_id, "--json").stdout)
+
+    assert report["sessions"] == [
+        {"id": SESSION, "source": "recorded", "found": True},
+        {"id": "session-sep", "source": "found in transcript", "found": True},
+    ]
+
+
 def test_a_session_both_recorded_and_found_in_the_transcript_is_one_recorded_session_and_one_agent_start(
     tmp_path, config_dir
 ):

@@ -65,7 +65,7 @@ def _names_run(path, run_id):
         return False
     start_calls = set()  # tool_use ids of `ccpr runs start` calls
     unnamed_calls = set()  # tool_use ids of run-changing `ccpr` calls that name no run
-    for line in text.splitlines():
+    for line in text.split("\n"):  # not splitlines(): it also splits a JSON string at U+0085, U+2028, U+2029
         if run_id not in line and "ccpr" not in line:
             continue
         try:
