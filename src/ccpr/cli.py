@@ -29,12 +29,12 @@ from ccpr.commands import (
 )
 from ccpr.engine import gitops
 from ccpr.engine.commandrun import shell_syntax_in_command
-from ccpr.engine.gate import check_project_regulatory_packs
+from ccpr.engine.gate import check_project_regulatory_packs, invalid_regulatory_packs
 from ccpr.hooks import entrypoints as hook_entrypoints
 from ccpr.hooks.context import CONSTITUTION_PATH, malformed_constitution_lines
 from ccpr.install.run import run_init
 from ccpr.paths import data_root
-from ccpr.resolver import resolve_project
+from ccpr.resolver import LOCAL_SOURCE_DIR, resolve_project
 from ccpr.schema import document
 from ccpr.schema.check import (
     CONFIG_FILENAME,
@@ -297,6 +297,8 @@ def _run_check(argv):
         for issue in file_issues:
             _print_issue(issue)
         if args.paths and not file_issues and path.name == CONFIG_FILENAME:
+            for issue in _regulatory_name_issues(path):
+                _print_issue(issue)
             for issue in _command_shell_syntax_warnings(path):
                 _print_warning(issue)
 
@@ -355,6 +357,18 @@ def _run_init(argv):
             print(f"ccpr init: error: {error}", file=sys.stderr)
 
     return outcome.exit_code
+
+
+def _regulatory_name_issues(config_path):
+    """An `Issue` per `regulatory` name of the named config that the gate could not resolve; the project packs
+    are those of the directory the config lies in, not of the working directory's project.
+    """
+    config = document.load_yaml_document(config_path, ProjectConfig).document
+    custom_root = config_path.absolute().parent / LOCAL_SOURCE_DIR
+    return [
+        Issue(str(config_path), "regulatory", reason)
+        for _, reason in invalid_regulatory_packs(data_root(), config.regulatory, custom_root)
+    ]
 
 
 def _command_shell_syntax_warnings(config_path):

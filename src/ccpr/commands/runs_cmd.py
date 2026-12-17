@@ -14,7 +14,7 @@ import sys
 
 from ..engine import runs as runs_mod
 from ..engine import session as session_mod
-from ..engine import landing, measure, workitems, worktrees
+from ..engine import gate, landing, measure, workitems, worktrees
 from ..sessionid import UnsafeSessionId
 from ..text_safety import sanitize_for_terminal
 from . import context, measure_view, render
@@ -72,6 +72,7 @@ def _run_start(args):
     work_items_config = ctx.config.work_items if ctx.config is not None else None
 
     setup_command = (ctx.config.commands or {}).get("setup") if ctx.config is not None else None
+    _refuse_unresolvable_regulatory_packs(ctx)
 
     run_state = runs_mod.start(
         ctx.resolution,
@@ -110,6 +111,21 @@ def _run_start(args):
             context.print_warning("ccpr runs start", warning)
 
     return context.EXIT_OK
+
+
+def _refuse_unresolvable_regulatory_packs(ctx):
+    """Refuse before any run state is written when a `regulatory` name of the config does not resolve: the
+    gate and the team guard would fail on it at the first gate of the run.
+    """
+    if ctx.config is None:
+        return
+    invalid = gate.invalid_regulatory_packs_of(ctx.resolution, ctx.config.regulatory)
+    if invalid:
+        details = "; ".join(reason for _, reason in invalid)
+        raise gate.UnknownRegulatoryPackError(
+            f"cannot start: {details} -- repair the pack file or the `regulatory` list in ccpr.config.yml, "
+            "then start again"
+        )
 
 
 def _print_login_hint(prog, project_root, work_items_config):
