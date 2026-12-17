@@ -28,13 +28,16 @@ from ccpr.commands import (
     workitem_cmd,
 )
 from ccpr.engine import gitops
+from ccpr.engine.commandrun import shell_syntax_in_command
 from ccpr.engine.gate import check_project_regulatory_packs
 from ccpr.hooks import entrypoints as hook_entrypoints
 from ccpr.hooks.context import CONSTITUTION_PATH, malformed_constitution_lines
 from ccpr.install.run import run_init
 from ccpr.paths import data_root
 from ccpr.resolver import resolve_project
+from ccpr.schema import document
 from ccpr.schema.check import (
+    CONFIG_FILENAME,
     check_file,
     discover_default_files,
     discover_work_item_files,
@@ -42,6 +45,8 @@ from ccpr.schema.check import (
     milestones_file_path,
     sprints_file_path,
 )
+from ccpr.schema.config import ProjectConfig
+from ccpr.schema.document import Issue
 
 # Engine CLI subcommands (the "escape hatch"); see ccpr.commands.
 ENGINE_COMMANDS = {
@@ -287,8 +292,12 @@ def _run_check(argv):
             context.print_warning("ccpr check", issue.format())
 
     for path in files:
-        for issue in check_file(path):
+        file_issues = check_file(path)
+        for issue in file_issues:
             _print_issue(issue)
+        if args.paths and not file_issues and path.name == CONFIG_FILENAME:
+            for issue in _command_shell_syntax_warnings(path):
+                _print_warning(issue)
 
     if not args.paths:
         # load_work_items() re-parses the files to add cross-file issues a
@@ -345,6 +354,23 @@ def _run_init(argv):
             print(f"ccpr init: error: {error}", file=sys.stderr)
 
     return outcome.exit_code
+
+
+def _command_shell_syntax_warnings(config_path):
+    """An `Issue` per `commands` entry of the named config that uses shell syntax, which a command line
+    run without a shell does not support.
+    """
+    config = document.load_yaml_document(config_path, ProjectConfig).document
+    issues = []
+    for name, command_line in (config.commands or {}).items():
+        construct = shell_syntax_in_command(command_line)
+        if construct:
+            reason = (
+                f"runs without a shell, so {construct} does not work -- "
+                "wrap it in sh -c '...', or move it into a Makefile target or a script"
+            )
+            issues.append(Issue(str(config_path), f"commands.{name}", reason))
+    return issues
 
 
 def _resolver_issues(project_root):
