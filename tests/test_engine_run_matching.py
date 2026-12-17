@@ -85,7 +85,6 @@ def test_a_call_in_a_line_with_a_raw_separator_character_is_found(project, chara
     assert _found(project) == ["session-1"]
 
 
-
 @pytest.mark.parametrize(
     "command",
     [
