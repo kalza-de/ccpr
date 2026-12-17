@@ -1075,6 +1075,7 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
   verdict.
 
 Exit: `0` passed or open report, `1` failed verdict, `2` judge errors, `4` the installed ccpr cannot continue the run.
+`--judge` for an id the gate does not have is a judge error that names the gate's ids; it is refused before any criterion runs.
 `--judge` on a `manual` criterion is a judge error that names `ccpr gate-manual`; it is refused before any criterion runs.
 
 #### `ccpr gate-manual`
