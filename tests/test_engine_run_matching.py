@@ -70,6 +70,22 @@ def test_a_ccpr_call_that_changes_the_run_names_it(project, command):
     assert _found(project) == ["session-1"]
 
 
+def _raw_line(command, character):
+    line = json.dumps(_call(f"{command} # a{character}b"), ensure_ascii=False)
+    assert character in line
+    return line
+
+
+@pytest.mark.parametrize("character", ["\u0085", "\u2028", "\u2029"])
+def test_a_call_in_a_line_with_a_raw_separator_character_is_found(project, character):
+    line = _raw_line(f"ccpr step done plan --run {RUN}", character)
+    write_jsonl(transcripts.projects_dir() / encode(project.resolve()) / "session-1.jsonl", [], tail=line + "\n")
+
+    assert character in (transcripts.projects_dir() / encode(project.resolve()) / "session-1.jsonl").read_text("utf-8")
+    assert _found(project) == ["session-1"]
+
+
+
 @pytest.mark.parametrize(
     "command",
     [
